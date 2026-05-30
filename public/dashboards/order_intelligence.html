@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — Order Intelligence</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/theme/mermaid.min.css" integrity="sha384-jZvDSsmGB9oGGT/4l9bHXGoAv1OxvG/cFmSo0dZaSqmBgvQTKDBFAMftlXTmMbNW" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/gridjs.umd.js" integrity="sha384-/XXDzxe4FsGiAe50i/u9pY/Vy/uX654MHB1xoc1BJNnH1WXHhqHga9g3q5tF4gj7" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+
+/* HEADER + NAV */
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; gap: 20px; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 10px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.nav { display: flex; gap: 4px; }
+.nav-btn { font-size: 11px; padding: 7px 14px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+.status { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; }
+.live-dot { width: 7px; height: 7px; background: #10B981; border-radius: 50%; box-shadow: 0 0 8px #10B981; animation: pulse 2s infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* SUMMARY STRIP */
+.summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.sum-card { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 12px 16px; cursor: pointer; transition: all 0.15s; position: relative; overflow: hidden; }
+.sum-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: 0.3; }
+.sum-card:hover { border-color: #00B4FF; }
+.sum-card.active { border-color: #00B4FF; background: linear-gradient(180deg, #0E1820, #08080F); }
+.sum-card .label { font-size: 10px; color: #6B7280; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 6px; }
+.sum-card .value { font-size: 26px; font-weight: 700; color: #FFF; line-height: 1; }
+.sum-card .sub { font-size: 11px; color: #9CA3AF; margin-top: 4px; }
+.sum-card.sched { color: #A78BFA; }
+.sum-card.unpaid { color: #F59E0B; }
+.sum-card.past { color: #EF4444; }
+.sum-card.paid { color: #10B981; }
+.sum-card.total { color: #00B4FF; }
+
+/* FILTERS */
+.filters { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: #0A0A12; border: 1px solid #1A1A26; border-radius: 8px; }
+.filters label { font-size: 10px; color: #6B7280; letter-spacing: 0.15em; text-transform: uppercase; margin-right: 4px; }
+.filters select, .filters input { background: #06060A; border: 1px solid #1F1F2E; color: #E5E7EB; padding: 6px 10px; border-radius: 4px; font-size: 12px; font-family: inherit; min-width: 120px; }
+.filters input:focus, .filters select:focus { outline: none; border-color: #00B4FF; }
+.filters .spacer { flex: 1; }
+.filter-reset { font-size: 11px; color: #6B7280; cursor: pointer; padding: 6px 10px; }
+.filter-reset:hover { color: #00B4FF; }
+
+/* MAIN GRID + DRAWER */
+.main { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.main.with-drawer { grid-template-columns: 1.5fr 1fr; }
+.panel { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; overflow: hidden; }
+.panel-title { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1A1A26; }
+
+/* Grid.js custom dark theme */
+.gridjs-container { font-family: inherit !important; }
+.gridjs-wrapper { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border: none !important; }
+.gridjs-table { background: transparent !important; }
+.gridjs-th, .gridjs-td { background: transparent !important; border-color: #1A1A26 !important; color: #E5E7EB !important; font-family: inherit !important; }
+.gridjs-th { color: #6B7280 !important; font-size: 10px !important; letter-spacing: 0.15em !important; text-transform: uppercase !important; font-weight: 600 !important; padding: 12px 14px !important; }
+.gridjs-td { font-size: 13px !important; padding: 10px 14px !important; }
+.gridjs-tr { cursor: pointer; }
+.gridjs-tr:hover .gridjs-td { background: #11111B !important; }
+.gridjs-tr.selected .gridjs-td { background: rgba(0,180,255,0.08) !important; }
+.gridjs-pagination { color: #9CA3AF !important; padding: 12px 18px !important; }
+.gridjs-pages button { background: #0A0A12 !important; border: 1px solid #1F1F2E !important; color: #9CA3AF !important; }
+.gridjs-pages button:hover:not(:disabled) { background: #11111B !important; color: #FFF !important; }
+.gridjs-pages button.gridjs-currentPage { background: #00B4FF !important; color: #06060A !important; border-color: #00B4FF !important; }
+.gridjs-loading-bar { background: linear-gradient(90deg, transparent, #00B4FF, transparent) !important; }
+.gridjs-footer { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+.gridjs-search { padding: 8px 14px !important; }
+.gridjs-search input { background: #06060A !important; border: 1px solid #1F1F2E !important; color: #E5E7EB !important; }
+.gridjs-summary { color: #6B7280 !important; font-size: 11px !important; }
+
+/* Status badges */
+.bg { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.bg-sched { color: #A78BFA; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.25); }
+.bg-unpaid { color: #F59E0B; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); }
+.bg-past { color: #EF4444; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); }
+.bg-paid { color: #10B981; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+.bg-future { color: #00B4FF; background: rgba(0,180,255,0.12); border: 1px solid rgba(0,180,255,0.25); }
+
+/* Doc constellation icons */
+.doc-icons { display: flex; gap: 4px; }
+.doc-icon { width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; letter-spacing: 0.05em; background: #0A0A12; border: 1px solid #1F1F2E; color: #3F3F4E; }
+.doc-icon.found { color: #FFF; }
+.doc-icon.found.po { background: rgba(245,158,11,0.2); border-color: #F59E0B; color: #F59E0B; }
+.doc-icon.found.inv { background: rgba(167,139,250,0.2); border-color: #A78BFA; color: #A78BFA; }
+.doc-icon.found.ship { background: rgba(0,180,255,0.2); border-color: #00B4FF; color: #00B4FF; }
+.doc-icon.found.pay { background: rgba(16,185,129,0.2); border-color: #10B981; color: #10B981; }
+
+/* Amount cells */
+.amt { font-weight: 600; color: #FFF; text-align: right; }
+.amt-open { color: #F59E0B; }
+.amt-past { color: #EF4444; }
+.cust-cell { color: #E5E7EB; }
+.cust-cell .meta { color: #6B7280; font-size: 11px; }
+
+/* DRAWER */
+.drawer { padding: 18px; max-height: 85vh; overflow-y: auto; }
+.drawer-header { display: flex; justify-content: space-between; align-items: start; padding-bottom: 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; }
+.drawer-header h2 { font-size: 22px; font-weight: 700; color: #FFF; letter-spacing: -0.01em; }
+.drawer-header .inv-num { font-size: 11px; color: #6B7280; letter-spacing: 0.15em; text-transform: uppercase; }
+.drawer-close { background: none; border: 1px solid #1F1F2E; color: #6B7280; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; }
+.drawer-close:hover { color: #FFF; border-color: #00B4FF; }
+.drawer-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.dm-cell { padding: 8px 10px; background: #0A0A12; border-radius: 6px; }
+.dm-cell .l { font-size: 9px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; }
+.dm-cell .v { font-size: 14px; color: #FFF; font-weight: 600; margin-top: 3px; }
+
+.drawer-section { margin-bottom: 18px; }
+.drawer-section h3 { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 10px; }
+
+.lines-table { width: 100%; border-collapse: collapse; }
+.lines-table th, .lines-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #13131C; font-size: 12px; }
+.lines-table th { color: #6B7280; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+.lines-table td.r { text-align: right; }
+
+.email-list { display: flex; flex-direction: column; gap: 6px; }
+.email-card { background: #0A0A12; border-radius: 6px; padding: 10px 12px; border-left: 3px solid #1F1F2E; }
+.email-card.ship { border-left-color: #00B4FF; }
+.email-card.pay { border-left-color: #10B981; }
+.email-card.po { border-left-color: #F59E0B; }
+.email-card.inv { border-left-color: #A78BFA; }
+.email-card .ec-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 4px; }
+.email-card .ec-subj { font-size: 12px; color: #FFF; font-weight: 600; }
+.email-card .ec-date { font-size: 10px; color: #6B7280; white-space: nowrap; }
+.email-card .ec-from { font-size: 11px; color: #9CA3AF; margin-bottom: 4px; }
+.email-card .ec-snippet { font-size: 11px; color: #6B7280; line-height: 1.4; max-height: 32px; overflow: hidden; }
+.email-card .ec-link { color: #00B4FF; font-size: 11px; text-decoration: none; margin-top: 6px; display: inline-block; letter-spacing: 0.05em; }
+.email-card .ec-link:hover { text-decoration: underline; }
+
+.loading { color: #6B7280; font-size: 12px; padding: 18px; text-align: center; font-style: italic; }
+.empty-drawer { display: flex; align-items: center; justify-content: center; min-height: 300px; color: #6B7280; font-size: 13px; text-align: center; padding: 40px; flex-direction: column; gap: 8px; }
+.empty-drawer .big { font-size: 16px; color: #9CA3AF; }
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> ORDER INTELLIGENCE</div>
+    <div class="tag">Document Constellation</div>
+  </div>
+  <div class="nav">
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-command-center');return false;">⟵ Command Center</a>
+    <span class="nav-btn active">Orders</span>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-checklist');return false;">Checklist</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-shipment-map');return false;">Map</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customers</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-supplier-detail');return false;">Suppliers</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-cash-flow');return false;">Cash Flow</a>
+  </div>
+  <div class="status"><span class="live-dot"></span>LIVE · QB 05/18</div>
+</div>
+
+<!-- SUMMARY STRIP (filter chips) -->
+<div class="summary" id="summary"></div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <label>Customer</label>
+  <select id="f-customer"><option value="">All customers</option></select>
+  <label>Status</label>
+  <select id="f-status">
+    <option value="">All statuses</option>
+    <option value="SCHEDULED">Scheduled</option>
+    <option value="AWAITING PAYMENT">Awaiting Payment</option>
+    <option value="PAST DUE">Past Due</option>
+    <option value="PAID">Paid</option>
+  </select>
+  <label>Search</label>
+  <input id="f-search" type="text" placeholder="Inv#, customer, product…" style="min-width:200px"/>
+  <div class="spacer"></div>
+  <span class="filter-reset" onclick="resetFilters()">Reset</span>
+</div>
+
+<!-- MAIN: table + drawer -->
+<div class="main" id="main">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Active Orders</span>
+      <span class="meta" id="order-count" style="color:#9CA3AF;font-size:11px">—</span>
+    </div>
+    <div id="grid" style="padding: 4px 8px 14px;"></div>
+  </div>
+  <div class="panel" id="drawer-panel" style="display:none;">
+    <div class="drawer" id="drawer">
+      <div class="empty-drawer">
+        <div class="big">Select an order to inspect</div>
+        <div>Every order becomes a digital file cabinet — all related Gmail threads, line items, and document links assembled automatically.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// EMBEDDED ORDER SEED FROM QB (updated when QB is re-exported)
+// ============================================================================
+const SEED = {
+  "snapshot_date": "2026-05-18",
+  "lookback_date": "2026-03-19",
+  "orders": [
+    {
+      "customer": "Maltese Pools",
+      "inv_num": "2986",
+      "inv_date": "2026-07-28",
+      "amount": 5659.45,
+      "open_balance": 5659.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "inv_num": "2949",
+      "inv_date": "2026-07-27",
+      "amount": 5366.25,
+      "open_balance": 5366.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3021",
+      "inv_date": "2026-07-07",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2980",
+      "inv_date": "2026-06-24",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2956",
+      "inv_date": "2026-06-21",
+      "amount": 5166.25,
+      "open_balance": 5166.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3020",
+      "inv_date": "2026-06-16",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2996",
+      "inv_date": "2026-06-15",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "inv_num": "2982",
+      "inv_date": "2026-06-15",
+      "amount": 5918.3,
+      "open_balance": 0,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "inv_num": "2974",
+      "inv_date": "2026-06-14",
+      "amount": 5566.25,
+      "open_balance": 5566.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3052",
+      "inv_date": "2026-06-09",
+      "amount": 5162.3,
+      "open_balance": 5162.3,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "inv_num": "2948",
+      "inv_date": "2026-06-08",
+      "amount": 5366.25,
+      "open_balance": 5366.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2955",
+      "inv_date": "2026-06-07",
+      "amount": 5166.25,
+      "open_balance": 5166.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2979",
+      "inv_date": "2026-06-03",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3019",
+      "inv_date": "2026-06-02",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Alpine Pools,Inc.",
+      "inv_num": "2961",
+      "inv_date": "2026-06-01",
+      "amount": 5316.25,
+      "open_balance": 5316.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2995",
+      "inv_date": "2026-06-01",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2978",
+      "inv_date": "2026-05-27",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3048",
+      "inv_date": "2026-05-26",
+      "amount": 5062.3,
+      "open_balance": 5062.3,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Westrock Pools",
+      "inv_num": "3027",
+      "inv_date": "2026-05-26",
+      "amount": 5908.45,
+      "open_balance": 5908.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2977",
+      "inv_date": "2026-05-20",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3049",
+      "inv_date": "2026-05-20",
+      "amount": 10136.5,
+      "open_balance": 10136.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 10,
+      "product_summary": "IC5, LC5, PA1"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2994",
+      "inv_date": "2026-05-18",
+      "amount": 5765.9,
+      "open_balance": 5765.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Joe Domiano DBA Pool Fection",
+      "inv_num": "3051",
+      "inv_date": "2026-05-18",
+      "amount": 5815.9,
+      "open_balance": 5815.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3024",
+      "inv_date": "2026-05-18",
+      "amount": 5062.3,
+      "open_balance": 5062.3,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Maltese Pools",
+      "inv_num": "2985",
+      "inv_date": "2026-05-14",
+      "amount": 5416.9,
+      "open_balance": 5416.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2976",
+      "inv_date": "2026-05-13",
+      "amount": 6008.45,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3018",
+      "inv_date": "2026-05-12",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "inv_num": "2973",
+      "inv_date": "2026-05-12",
+      "amount": 5866.25,
+      "open_balance": 5866.25,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3046",
+      "inv_date": "2026-05-12",
+      "amount": 6422.4,
+      "open_balance": 6422.4,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 10,
+      "product_summary": "IC5, LC5, PA1"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3047",
+      "inv_date": "2026-05-12",
+      "amount": 6002.5,
+      "open_balance": 6002.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2993",
+      "inv_date": "2026-05-11",
+      "amount": 5765.9,
+      "open_balance": 5765.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2954",
+      "inv_date": "2026-05-10",
+      "amount": 5166.25,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3023",
+      "inv_date": "2026-05-06",
+      "amount": 5062.3,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "inv_num": "2981",
+      "inv_date": "2026-05-04",
+      "amount": 5672.6,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "3044",
+      "inv_date": "2026-05-01",
+      "amount": 5779.65,
+      "open_balance": 5779.65,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, SKPS"
+    },
+    {
+      "customer": "Eastgate Pools & Spas",
+      "inv_num": "3043",
+      "inv_date": "2026-05-01",
+      "amount": 3598.56,
+      "open_balance": 3598.56,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, SKPS"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3045",
+      "inv_date": "2026-05-01",
+      "amount": 6964.65,
+      "open_balance": 6964.65,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, Sand 50 LB"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3040",
+      "inv_date": "2026-04-22",
+      "amount": 36.75,
+      "open_balance": 36.75,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Sand 50 LB, FS"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3017",
+      "inv_date": "2026-04-21",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3001",
+      "inv_date": "2026-04-01",
+      "amount": 5558.45,
+      "open_balance": 406.98,
+      "status": "PAST DUE",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Pool Construction Consultants",
+      "inv_num": "1839",
+      "inv_date": "2021-04-08",
+      "amount": 4646.79,
+      "open_balance": 210.36,
+      "status": "PAST DUE",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "6% Sales Tax, Note, SKPS"
+    }
+  ]
+};
+
+const GMAIL_TOOL = "mcp__582f6cf9-fedd-4f8b-ad6e-d8e1431e01cc__search_threads";
+
+const fmt = {
+  money: (n) => n == null ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  moneyK: (n) => {
+    if (n == null) return "—";
+    if (Math.abs(n) >= 1e6) return "$" + (n/1e6).toFixed(1) + "M";
+    if (Math.abs(n) >= 1e3) return "$" + (n/1e3).toFixed(1) + "K";
+    return "$" + Math.round(n);
+  },
+  date: (iso) => { if (!iso) return "—"; const d = new Date(iso); return (d.getUTCMonth()+1) + "/" + d.getUTCDate() + "/" + (""+d.getUTCFullYear()).slice(-2); }
+};
+
+const ORDERS = SEED.orders.slice();
+let SELECTED = null;
+let FILTERED = ORDERS.slice();
+let CACHED_THREADS = null;  // global Gmail cache
+
+// ============================================================================
+// SUMMARY STRIP
+// ============================================================================
+function renderSummary() {
+  const total = ORDERS.length;
+  const scheduled = ORDERS.filter(o => o.status === "SCHEDULED");
+  const unpaid = ORDERS.filter(o => o.status === "AWAITING PAYMENT");
+  const past = ORDERS.filter(o => o.status === "PAST DUE");
+  const paid = ORDERS.filter(o => o.status === "PAID");
+  const schedSum = scheduled.reduce((s,o) => s + o.amount, 0);
+  const unpaidSum = unpaid.reduce((s,o) => s + o.open_balance, 0);
+  const pastSum = past.reduce((s,o) => s + o.open_balance, 0);
+
+  document.getElementById("summary").innerHTML = `
+    <div class="sum-card total" data-filter="">
+      <div class="label">All Active</div>
+      <div class="value">${total}</div>
+      <div class="sub">orders in view</div>
+    </div>
+    <div class="sum-card sched" data-filter="SCHEDULED">
+      <div class="label">Scheduled</div>
+      <div class="value">${scheduled.length}</div>
+      <div class="sub">${fmt.moneyK(schedSum)} pre-booked</div>
+    </div>
+    <div class="sum-card unpaid" data-filter="AWAITING PAYMENT">
+      <div class="label">Awaiting Payment</div>
+      <div class="value">${unpaid.length}</div>
+      <div class="sub">${fmt.moneyK(unpaidSum)} outstanding</div>
+    </div>
+    <div class="sum-card past" data-filter="PAST DUE">
+      <div class="label">Past Due</div>
+      <div class="value">${past.length}</div>
+      <div class="sub">${fmt.moneyK(pastSum)} overdue</div>
+    </div>
+    <div class="sum-card paid" data-filter="PAID">
+      <div class="label">Paid (Recent)</div>
+      <div class="value">${paid.length}</div>
+      <div class="sub">closed cycles</div>
+    </div>`;
+  document.querySelectorAll(".sum-card").forEach(el => {
+    el.onclick = () => {
+      const f = el.dataset.filter;
+      document.getElementById("f-status").value = f;
+      document.querySelectorAll(".sum-card").forEach(c => c.classList.remove("active"));
+      if (f) el.classList.add("active");
+      applyFilters();
+    };
+  });
+}
+
+// ============================================================================
+// CUSTOMER DROPDOWN
+// ============================================================================
+function populateCustomers() {
+  const customers = [...new Set(ORDERS.map(o => o.customer))].sort();
+  const sel = document.getElementById("f-customer");
+  customers.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c; o.textContent = c;
+    sel.appendChild(o);
+  });
+}
+
+// ============================================================================
+// FILTERS + TABLE
+// ============================================================================
+function applyFilters() {
+  const status = document.getElementById("f-status").value;
+  const customer = document.getElementById("f-customer").value;
+  const search = document.getElementById("f-search").value.toLowerCase().trim();
+
+  FILTERED = ORDERS.filter(o => {
+    if (status && o.status !== status) return false;
+    if (customer && o.customer !== customer) return false;
+    if (search) {
+      const hay = (o.customer + " " + o.inv_num + " " + (o.product_summary || "") + " " + o.status).toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+  document.getElementById("order-count").textContent = `${FILTERED.length} of ${ORDERS.length} orders`;
+  renderGrid();
+}
+
+function statusBadge(s) {
+  const map = {
+    "SCHEDULED": "bg-sched",
+    "AWAITING PAYMENT": "bg-unpaid",
+    "PAST DUE": "bg-past",
+    "PAID": "bg-paid"
+  };
+  return `<span class="bg ${map[s] || ''}">${s.replace("AWAITING PAYMENT","UNPAID")}</span>`;
+}
+
+function docIcons(order) {
+  // Use cached threads to detect document presence; if no cache yet, all dim
+  const cache = CACHED_THREADS || { po:false, inv:false, ship:false, pay:false };
+  const lookup = order._docs || {};
+  return `<div class="doc-icons">
+    <span class="doc-icon ${lookup.po ? 'found po' : ''}" title="Customer PO">PO</span>
+    <span class="doc-icon ${lookup.inv ? 'found inv' : ''}" title="Invoice Sent">INV</span>
+    <span class="doc-icon ${lookup.ship ? 'found ship' : ''}" title="Supplier Ship Confirm">SHP</span>
+    <span class="doc-icon ${lookup.pay ? 'found pay' : ''}" title="Payment Received">PAY</span>
+  </div>`;
+}
+
+function renderGrid() {
+  const container = document.getElementById("grid");
+  container.innerHTML = "";
+  const data = FILTERED.map(o => [
+    { sortValue: o.inv_num, html: `<span style="color:#9CA3AF;font-weight:600">${o.inv_num}</span>` },
+    { sortValue: o.customer, html: `<div class="cust-cell">${o.customer}<div class="meta">${o.product_summary ? o.product_summary.slice(0,55) : ''}</div></div>` },
+    { sortValue: o.inv_date, html: fmt.date(o.inv_date) },
+    { sortValue: o.status, html: statusBadge(o.status) },
+    { sortValue: o.amount, html: `<span class="amt ${o.open_balance > 0 && !o.is_scheduled ? 'amt-open' : ''}">${fmt.money(o.amount)}</span>` },
+    { sortValue: o.open_balance, html: o.open_balance > 0.01 ? `<span class="amt ${o.status==='PAST DUE' ? 'amt-past':'amt-open'}">${fmt.money(o.open_balance)}</span>` : '<span style="color:#3F3F4E">—</span>' },
+    { sortValue: 0, html: docIcons(o) }
+  ]);
+  new gridjs.Grid({
+    columns: [
+      { name: "Inv #", width: "80px" },
+      { name: "Customer", width: "auto" },
+      { name: "Date", width: "90px" },
+      { name: "Status", width: "120px" },
+      { name: "Amount", width: "110px", attributes: { style: "text-align:right" } },
+      { name: "Open Bal", width: "110px", attributes: { style: "text-align:right" } },
+      { name: "Docs", width: "120px", sort: false }
+    ],
+    data: data,
+    sort: { multiColumn: false },
+    pagination: { enabled: true, limit: 15, summary: true },
+    search: false,
+    fixedHeader: true,
+    style: { table: { width: "100%" } }
+  }).render(container);
+  // Wire up row clicks
+  setTimeout(() => {
+    document.querySelectorAll("#grid tbody tr").forEach((tr, i) => {
+      tr.onclick = () => selectOrder(FILTERED[i + ((parseInt(document.querySelector('.gridjs-currentPage')?.textContent) || 1) - 1) * 15]);
+    });
+  }, 50);
+}
+
+function resetFilters() {
+  document.getElementById("f-status").value = "";
+  document.getElementById("f-customer").value = "";
+  document.getElementById("f-search").value = "";
+  document.querySelectorAll(".sum-card").forEach(c => c.classList.remove("active"));
+  applyFilters();
+}
+
+// ============================================================================
+// SELECTION + DRAWER
+// ============================================================================
+function selectOrder(o) {
+  if (!o) return;
+  SELECTED = o;
+  document.getElementById("main").classList.add("with-drawer");
+  document.getElementById("drawer-panel").style.display = "block";
+  renderDrawer();
+}
+
+async function renderDrawer() {
+  const o = SELECTED;
+  if (!o) return;
+  const d = document.getElementById("drawer");
+  d.innerHTML = `
+    <div class="drawer-header">
+      <div>
+        <h2 style="cursor:pointer" onclick="openCustomerProfile('${o.customer.replace(/'/g, "\\'")}')" title="Open full customer profile">${o.customer} <span style="color:#00B4FF;font-size:12px;font-weight:400;letter-spacing:0">↗</span></h2>
+        <div class="inv-num">Invoice #${o.inv_num} · ${fmt.date(o.inv_date)}</div>
+        <a href="#" onclick="event.preventDefault();openOrderChecklist('${o.inv_num}');return false;" style="color:#00B4FF;font-size:11px;text-decoration:none;letter-spacing:0.1em;margin-top:6px;display:inline-block;border:1px solid #1F1F2E;padding:4px 10px;border-radius:4px;">OPEN CHECKLIST →</a>
+      </div>
+      <button class="drawer-close" onclick="closeDrawer()">✕ Close</button>
+    </div>
+    <div class="drawer-meta">
+      <div class="dm-cell"><div class="l">Status</div><div class="v">${statusBadge(o.status)}</div></div>
+      <div class="dm-cell"><div class="l">Invoice Amount</div><div class="v">${fmt.money(o.amount)}</div></div>
+      <div class="dm-cell"><div class="l">Open Balance</div><div class="v">${o.open_balance > 0 ? fmt.money(o.open_balance) : '<span style="color:#10B981">Settled</span>'}</div></div>
+      <div class="dm-cell"><div class="l">Line Items</div><div class="v">${o.line_count}</div></div>
+    </div>
+    <div class="drawer-section">
+      <h3>Product Summary</h3>
+      <div style="font-size:12px;color:#9CA3AF;line-height:1.5">${o.product_summary || '<em>No product detail in QB line items.</em>'}</div>
+    </div>
+    <div class="drawer-section">
+      <h3>Document Constellation <span style="color:#9CA3AF;font-weight:400;text-transform:none;letter-spacing:0">— from Gmail</span></h3>
+      <div id="drawer-docs" class="loading">Searching Gmail for related threads…</div>
+    </div>`;
+  await loadDocsForOrder(o);
+}
+
+function closeDrawer() {
+  SELECTED = null;
+  document.getElementById("main").classList.remove("with-drawer");
+  document.getElementById("drawer-panel").style.display = "none";
+}
+
+async function loadDocsForOrder(o) {
+  const container = document.getElementById("drawer-docs");
+  if (!window.cowork || !window.cowork.callMcpTool) {
+    container.innerHTML = '<div class="loading">Gmail not available in this view.</div>';
+    return;
+  }
+  try {
+    // Customer name simplification (first word usually enough)
+    const custFirstWord = o.customer.split(/[\s,.]/)[0];
+    // Build a few targeted queries:
+    // 1) by Inv#
+    // 2) by customer name (for the PO and other context)
+    const queries = [
+      { type: 'inv', q: `subject:(${o.inv_num} OR Inv#${o.inv_num} OR "Inv ${o.inv_num}")` },
+      { type: 'cust', q: `("${custFirstWord}") newer_than:120d (subject:PO OR subject:Inv OR subject:invoice OR subject:payment OR subject:order OR subject:shipping OR subject:delivery)` }
+    ];
+    const results = await Promise.all(queries.map(q =>
+      window.cowork.callMcpTool(GMAIL_TOOL, { query: q.q, pageSize: 25 }).catch(() => ({ threads: [] }))
+    ));
+    // Combine + dedupe
+    const byId = new Map();
+    results.forEach((r, i) => {
+      (r.threads || []).forEach(t => {
+        if (!byId.has(t.id)) {
+          byId.set(t.id, { ...t, _matchKind: queries[i].type });
+        }
+      });
+    });
+    const threads = [...byId.values()];
+
+    // Classify each thread
+    const classified = threads.map(t => {
+      const m = t.messages[0];
+      const subj = (m.subject || "").toLowerCase();
+      const sender = (m.sender || "").toLowerCase();
+      let kind = "other";
+      if (sender.includes("chemicalequipmentlabs") && subj.includes("confirmed for shipping")) kind = "ship";
+      else if (subj.includes("sent you a payment") || subj.includes("deposit notification") || subj.includes("payment-")) kind = "pay";
+      else if (subj.startsWith("po") || subj.includes("po#") || subj.includes("purchase order")) kind = "po";
+      else if (subj.includes("inv#") || (sender.includes("chempack2") && subj.includes("inv"))) kind = "inv";
+      else if (subj.includes("invoice")) kind = "inv";
+      return { ...t, kind, _msg: m };
+    });
+
+    // Filter: prefer matches that actually involve this order or customer
+    const relevant = classified.filter(t => {
+      const subj = (t._msg.subject || "").toLowerCase();
+      const snip = (t._msg.snippet || "").toLowerCase();
+      const cust = o.customer.toLowerCase();
+      const custFirst = custFirstWord.toLowerCase();
+      // Match if Inv# appears OR customer name token appears in subject/snippet
+      return subj.includes(o.inv_num) || snip.includes(o.inv_num) ||
+             subj.includes(custFirst) || snip.includes(custFirst);
+    });
+
+    // Sort by date desc
+    relevant.sort((a,b) => (b._msg.date || "").localeCompare(a._msg.date || ""));
+
+    // Update doc icons in cached lookup
+    const docs = { po: false, inv: false, ship: false, pay: false };
+    relevant.forEach(t => { if (docs[t.kind] !== undefined) docs[t.kind] = true; });
+    o._docs = docs;
+    renderGrid(); // refresh icons
+
+    if (relevant.length === 0) {
+      container.innerHTML = '<div style="font-size:12px;color:#6B7280;font-style:italic;padding:10px 0">No related Gmail threads found for this order. (Older orders may pre-date the Gmail search window.)</div>';
+      return;
+    }
+
+    container.innerHTML = '<div class="email-list">' + relevant.slice(0, 20).map(t => {
+      const m = t._msg;
+      const d = new Date(m.date);
+      const dateStr = (d.getMonth()+1) + "/" + d.getDate() + "/" + (""+d.getFullYear()).slice(-2);
+      const cls = ({ ship: 'ship', pay: 'pay', po: 'po', inv: 'inv' })[t.kind] || '';
+      const gmailUrl = `https://mail.google.com/mail/u/0/#all/${t.id}`;
+      const kindLabel = { ship: 'SHIP', pay: 'PAYMENT', po: 'PO', inv: 'INVOICE', other: 'CONTEXT' }[t.kind] || 'EMAIL';
+      return `
+        <div class="email-card ${cls}">
+          <div class="ec-head">
+            <div class="ec-subj">[${kindLabel}] ${escapeHtm

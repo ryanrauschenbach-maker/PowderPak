@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — IEEPA Refund Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; gap: 20px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 10px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-btn { font-size: 11px; padding: 7px 12px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+.status { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; }
+.live-dot { width: 7px; height: 7px; background: #10B981; border-radius: 50%; box-shadow: 0 0 8px #10B981; display: inline-block; vertical-align: middle; margin-right: 6px; animation: pulseDot 2s infinite; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.tile { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 18px 22px; position: relative; overflow: hidden; }
+.tile::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: 0.4; }
+.tile .label { font-size: 10px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 8px; }
+.tile .val { font-size: 30px; font-weight: 700; color: #FFF; line-height: 1; letter-spacing: -0.02em; }
+.tile .sub { font-size: 11px; color: #9CA3AF; margin-top: 6px; }
+.tile.recoverable { color: #10B981; }
+.tile.claimed { color: #00B4FF; }
+.tile.entries { color: #A78BFA; }
+.tile.gap { color: #F59E0B; }
+
+.row { display: grid; gap: 12px; margin-bottom: 14px; }
+.row.split-2 { grid-template-columns: 1.6fr 1fr; }
+.panel { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; overflow: hidden; }
+.panel-title { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1A1A26; }
+.chart-wrap { position: relative; height: 260px; padding: 12px 16px 16px; }
+
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { font-size: 10px; color: #6B7280; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; padding: 12px 14px; border-bottom: 1px solid #1A1A26; text-align: left; }
+.tbl th.r { text-align: right; }
+.tbl td { font-size: 12px; color: #E5E7EB; padding: 12px 14px; border-bottom: 1px solid #13131C; vertical-align: top; }
+.tbl td.r { text-align: right; }
+.tbl td.amt { font-weight: 600; color: #FFF; }
+.tbl tr:hover td { background: #0A0A12; }
+.tbl tr.total td { background: #0A0A12; font-weight: 700; color: #FFF; }
+.tbl tr.total td.amt { color: #00B4FF; }
+
+.pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.pill-eligible { color: #10B981; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+.pill-pending { color: #F59E0B; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); }
+.pill-filed { color: #00B4FF; background: rgba(0,180,255,0.12); border: 1px solid rgba(0,180,255,0.25); }
+.pill-refunded { color: #10B981; background: rgba(16,185,129,0.2); border: 1px solid rgba(16,185,129,0.5); }
+
+.timeline { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.tl-row { display: grid; grid-template-columns: 100px 12px 1fr; gap: 14px; align-items: start; }
+.tl-row .tl-date { font-size: 11px; color: #6B7280; font-weight: 700; padding-top: 2px; }
+.tl-row .tl-dot { width: 12px; height: 12px; border-radius: 50%; background: #1F1F2E; margin-top: 4px; }
+.tl-row.done .tl-dot { background: #10B981; box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+.tl-row.current .tl-dot { background: #00B4FF; box-shadow: 0 0 10px #00B4FF; animation: pulseDot 2s infinite; }
+.tl-row .tl-body .tl-title { font-size: 13px; color: #FFF; font-weight: 600; margin-bottom: 2px; }
+.tl-row .tl-body .tl-desc { font-size: 11px; color: #9CA3AF; line-height: 1.4; }
+
+.context { padding: 14px 18px; font-size: 12px; color: #9CA3AF; line-height: 1.6; background: #0A0A12; border-radius: 6px; margin: 14px 18px; border-left: 3px solid #00B4FF; }
+.context strong { color: #FFF; }
+
+.section { padding: 14px 18px; }
+.section h3 { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 700; margin-bottom: 12px; }
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> IEEPA TRACKER</div>
+    <div class="tag">Tariff Refund Recovery</div>
+  </div>
+  <div class="nav">
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-command-center');return false;">⟵ Command Center</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-supplier-detail');return false;">Suppliers</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customers</a>
+    <span class="nav-btn active">IEEPA Tracker</span>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-cash-flow');return false;">Cash Flow</a>
+  </div>
+  <div class="status"><span class="live-dot"></span>LIVE · v5 ANALYSIS</div>
+</div>
+
+<!-- KPI BAND -->
+<div class="grid">
+  <div class="tile recoverable">
+    <div class="label">Total Refundable</div>
+    <div class="val">$26.1K</div>
+    <div class="sub">Maple Lane claim · 6 entries</div>
+  </div>
+  <div class="tile claimed">
+    <div class="label">GL Reconstruction</div>
+    <div class="val">$29.0K</div>
+    <div class="sub">Internal estimate (11% higher)</div>
+  </div>
+  <div class="tile entries">
+    <div class="label">Eligible Entries</div>
+    <div class="val">6</div>
+    <div class="sub">Qingdao 25HCPK01–06</div>
+  </div>
+  <div class="tile gap">
+    <div class="label">Status</div>
+    <div class="val" style="font-size:20px;line-height:1.3">Awaiting<br>CBP Filing</div>
+    <div class="sub">via Maple Lane CAPE system</div>
+  </div>
+</div>
+
+<!-- Per-customer refund table + Timeline -->
+<div class="row split-2">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Per-Customer Refund Attribution</span>
+      <span style="font-size:11px;color:#9CA3AF">when refund is recovered, this is the pass-through</span>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>End Customer</th>
+          <th>Qingdao Bills</th>
+          <th class="r">Total Duty Paid</th>
+          <th class="r">IEEPA Refundable</th>
+          <th class="r">Share</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>AccuCare Supply</td>
+          <td>25HCPK01, 04, 05</td>
+          <td class="r amt">$22,193</td>
+          <td class="r amt" style="color:#10B981">$12,471</td>
+          <td class="r">43.0%</td>
+          <td><span class="pill pill-pending">Credit pending</span></td>
+        </tr>
+        <tr>
+          <td>Chemex Pools</td>
+          <td>25HCPK02</td>
+          <td class="r amt">$8,681</td>
+          <td class="r amt" style="color:#10B981">$5,028</td>
+          <td class="r">17.3%</td>
+          <td><span class="pill pill-pending">Credit pending</span></td>
+        </tr>
+        <tr>
+          <td>The Pool Place</td>
+          <td>25HCPK03</td>
+          <td class="r amt">$13,832</td>
+          <td class="r amt" style="color:#10B981">$8,622</td>
+          <td class="r">29.7%</td>
+          <td><span class="pill pill-pending">Credit pending</span></td>
+        </tr>
+        <tr>
+          <td>Maltese Pools</td>
+          <td>25HCPK06</td>
+          <td class="r amt">$4,609</td>
+          <td class="r amt" style="color:#10B981">$2,906</td>
+          <td class="r">10.0%</td>
+          <td><span class="pill pill-pending">Credit pending</span></td>
+        </tr>
+        <tr class="total">
+          <td colspan="2"><strong>TOTAL</strong></td>
+          <td class="r amt">$49,315</td>
+          <td class="r amt">$29,028</td>
+          <td class="r">100%</td>
+          <td><span class="pill pill-eligible">Eligible</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="context" style="border-left-color:#10B981">
+      <strong style="color:#10B981">Decision (Carl, May 2026):</strong> Powderpak will pass through the refund (net of CBP processing fees) to each customer as a <strong>credit on the books</strong> — applied against their next invoice. Rationale: zero capital outlay, no cost to Powderpak, customers receive what they effectively overpaid. The per-customer amounts above are what each will see as a credit once Maple Lane completes the CBP filing and the refund is received.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title"><span>Timeline</span><span style="font-size:11px;color:#9CA3AF">tariff regime + recovery path</span></div>
+    <div class="timeline">
+      <div class="tl-row done"><div class="tl-date">Feb 2025</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">10% IEEPA reciprocal tariff begins</div><div class="tl-desc">Executive Order; HTSUS 9903.01.24 on all China imports</div></div>
+      </div>
+      <div class="tl-row done"><div class="tl-date">Mar 4, 2025</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">IEEPA raised to 20%</div><div class="tl-desc">25HCPK01 paid at this rate (Mar 2025 clearance)</div></div>
+      </div>
+      <div class="tl-row done"><div class="tl-date">Apr 2025</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">Escalation period 34% → 84% → 125%</div><div class="tl-desc">Trade negotiation volatility</div></div>
+      </div>
+      <div class="tl-row done"><div class="tl-date">May 12, 2025</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">US–China settle at 30%</div><div class="tl-desc">25HCPK02–06 (May–Aug 2025) cleared at this rate</div></div>
+      </div>
+      <div class="tl-row done"><div class="tl-date">Feb 2026</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">Supreme Court strikes down IEEPA tariffs</div><div class="tl-desc">6–3 decision; CBP begins refund process via new "CAPE" system</div></div>
+      </div>
+      <div class="tl-row done"><div class="tl-date">May 14, 2026</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">Maple Lane identifies 6 eligible entries</div><div class="tl-desc">Notified Powderpak of $26,071.40 estimated refund</div></div>
+      </div>
+      <div class="tl-row current"><div class="tl-date">May 30, 2026</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">Awaiting filing</div><div class="tl-desc">Maple Lane to file via CBP CAPE system; provide Form 7501s for exact split verification</div></div>
+      </div>
+      <div class="tl-row"><div class="tl-date">~30-60d</div><div class="tl-dot"></div>
+        <div class="tl-body"><div class="tl-title">CBP approves/denies</div><div class="tl-desc">Refund disbursement to Powderpak via ACH</div></div>
+      </div>
+      <div class="tl-row"><div class="tl-date">After receipt</div><div class="tl-dot" style="background:#10B981;box-shadow:0 0 8px rgba(16,185,129,0.5)"></div>
+        <div class="tl-body"><div class="tl-title" style="color:#10B981">Customer credit applied (decided)</div><div class="tl-desc">Per-customer amount (net of processing fees) posted as credit against next invoice. No capital outlay required.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Methodology + assumptions -->
+<div class="row">
+  <div class="panel">
+    <div class="panel-title"><span>Methodology — how each duty line was split</span><span style="font-size:11px;color:#9CA3AF">from IEEPA Refund Analysis v5</span></div>
+    <div class="section">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>QB Line Label</th>
+            <th>Composition</th>
+            <th class="r">Refundable %</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Import Duty-20%</td>
+            <td>20% IEEPA (standalone)</td>
+            <td class="r amt" style="color:#10B981">100%</td>
+            <td>Only present in 25HCPK01 (Mar 2025 rate). Section 301 is listed separately.</td>
+          </tr>
+          <tr>
+            <td>Import Duty-55%</td>
+            <td>25% Section 301 + 30% IEEPA</td>
+            <td class="r amt" style="color:#10B981">54.5%</td>
+            <td>30/55 = 54.5% IEEPA portion (post-May 2025 rate)</td>
+          </tr>
+          <tr>
+            <td>Import Duty-31%</td>
+            <td>~1% base + 30% IEEPA</td>
+            <td class="r amt" style="color:#10B981">96.8%</td>
+            <td>Cyanuric Acid line. 30/31 = 96.8% IEEPA portion.</td>
+          </tr>
+          <tr>
+            <td>Import Duty-25%, 11%, 26.2%</td>
+            <td>Section 301 + base only</td>
+            <td class="r">0%</td>
+            <td>Pre-IEEPA tariffs; not refundable</td>
+          </tr>
+          <tr>
+            <td>Import Duty-Port (HMF + MPF)</td>
+            <td>Harbor + Merchandise fees</td>
+            <td class="r">0%</td>
+            <td>These are CBP fees, not tariffs</td>
+          </tr>
+          <tr>
+            <td>Customs Clearance fees</td>
+            <td>Maple Lane / broker service</td>
+            <td class="r">0%</td>
+            <td>Broker fee, not duty</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="context" style="margin: 14px 0;">
+  <strong>Variance with Maple Lane's claim ($26,071 vs GL estimate $29,028):</strong> The 11.3% gap is consistent with estimating rate splits without the actual Form 7501 entry summaries. Most likely causes are (a) different assumed base rate for Cyanuric Acid and (b) different IEEPA rate assumption if any shipment cleared during the volatile April 2025 escalation period. Request Form 7501s from Maple Lane to reconcile exactly.
+</div>
+
+</body>
+</html>

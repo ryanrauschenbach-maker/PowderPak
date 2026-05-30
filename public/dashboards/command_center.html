@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — Operations Command Center</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+
+/* ============ HEADER ============ */
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 18px; border-bottom: 1px solid #1A1A26; margin-bottom: 18px; }
+.brand { display: flex; align-items: baseline; gap: 14px; }
+.brand .logo { font-size: 22px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 11px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.status { display: flex; gap: 14px; align-items: center; font-size: 12px; color: #9CA3AF; letter-spacing: 0.1em; text-transform: uppercase; }
+.live-dot { width: 8px; height: 8px; background: #10B981; border-radius: 50%; box-shadow: 0 0 10px #10B981; animation: pulse 2s infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.9); } }
+.snapshot-tag { color: #6B7280; font-size: 11px; }
+.nav-strip { display: flex; gap: 4px; }
+.nav-btn { font-size: 11px; padding: 7px 14px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+
+/* ============ KPI BAND ============ */
+.kpi-band { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 18px; }
+.kpi { background: linear-gradient(180deg, #0E0E18 0%, #08080F 100%); border: 1px solid #1A1A26; border-radius: 10px; padding: 18px 20px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, #00B4FF, transparent); opacity: 0.4; }
+.kpi .label { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 10px; }
+.kpi .value { font-size: 44px; font-weight: 700; color: #FFF; line-height: 1; letter-spacing: -0.02em; }
+.kpi .value.sm { font-size: 32px; }
+.kpi .sub { font-size: 12px; color: #9CA3AF; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+.kpi .delta { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+.delta.up { color: #10B981; background: rgba(16,185,129,0.1); }
+.delta.dn { color: #EF4444; background: rgba(239,68,68,0.1); }
+.delta.neu { color: #9CA3AF; background: rgba(156,163,175,0.1); }
+.kpi.accent .value { color: #00B4FF; }
+.kpi.warn .value { color: #F59E0B; }
+.kpi.danger .value { color: #EF4444; }
+
+/* ============ ROW 2 ============ */
+.row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 18px; }
+.panel { background: linear-gradient(180deg, #0E0E18 0%, #08080F 100%); border: 1px solid #1A1A26; border-radius: 10px; padding: 18px 20px; }
+.panel-title { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+.panel-title .meta { color: #9CA3AF; font-size: 11px; }
+
+.chart-wrap { position: relative; height: 240px; }
+.mini-stats { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.mini-stat { padding: 14px 16px; background: #0A0A12; border-radius: 8px; border-left: 3px solid #00B4FF; }
+.mini-stat .ms-label { font-size: 10px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; }
+.mini-stat .ms-value { font-size: 28px; font-weight: 700; color: #FFF; margin-top: 6px; }
+.mini-stat .ms-sub { font-size: 11px; color: #9CA3AF; margin-top: 4px; }
+
+/* ============ ROW 3 ============ */
+.row3 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.cust-list { display: flex; flex-direction: column; gap: 8px; }
+.cust-row { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 8px 10px; background: #0A0A12; border-radius: 6px; position: relative; overflow: hidden; }
+.cust-row .bar { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(0,180,255,0.15), rgba(0,180,255,0.03)); z-index: 0; }
+.cust-row .name { font-size: 13px; color: #E5E7EB; z-index: 1; padding-right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cust-row .amt { font-size: 13px; font-weight: 600; color: #FFF; z-index: 1; }
+.cust-row .rank { display: inline-block; font-size: 10px; color: #6B7280; margin-right: 8px; font-weight: 600; }
+
+/* ============ ROW 4 ============ */
+.row4 { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-bottom: 18px; }
+.pulse-feed { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+.pulse-feed::-webkit-scrollbar { width: 4px; }
+.pulse-feed::-webkit-scrollbar-thumb { background: #1F1F2E; border-radius: 2px; }
+.pulse-row { display: grid; grid-template-columns: 56px 80px 1fr; gap: 10px; padding: 8px 10px; background: #0A0A12; border-radius: 6px; align-items: start; border-left: 2px solid transparent; }
+.pulse-row.ship { border-left-color: #00B4FF; }
+.pulse-row.pay { border-left-color: #10B981; }
+.pulse-row.po { border-left-color: #F59E0B; }
+.pulse-row.inv { border-left-color: #A78BFA; }
+.pulse-time { font-size: 11px; color: #6B7280; font-weight: 600; }
+.pulse-type { font-size: 10px; color: #9CA3AF; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+.pulse-msg { font-size: 12px; color: #E5E7EB; line-height: 1.4; }
+.pulse-msg .who { color: #00B4FF; font-weight: 600; }
+
+.alerts-list { display: flex; flex-direction: column; gap: 6px; }
+.alert-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px; background: #0A0A12; border-radius: 6px; border-left: 2px solid #EF4444; }
+.alert-row.warn { border-left-color: #F59E0B; }
+.alert-msg { font-size: 12px; color: #E5E7EB; }
+.alert-amt { font-size: 13px; font-weight: 700; color: #EF4444; }
+.alert-row.warn .alert-amt { color: #F59E0B; }
+.alert-meta { font-size: 10px; color: #6B7280; margin-top: 3px; letter-spacing: 0.05em; }
+
+.loading { color: #6B7280; font-size: 12px; padding: 18px; text-align: center; font-style: italic; }
+
+/* Upcoming deliveries */
+.upcoming-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; overflow-y: auto; }
+.upcoming-list::-webkit-scrollbar { width: 4px; }
+.upcoming-list::-webkit-scrollbar-thumb { background: #1F1F2E; border-radius: 2px; }
+.upcoming-row { display: grid; grid-template-columns: 90px 1fr 110px 90px; gap: 12px; padding: 10px 12px; background: #0A0A12; border-radius: 6px; border-left: 2px solid #A78BFA; align-items: center; }
+.upcoming-row.imminent { border-left-color: #00B4FF; }
+.upcoming-row .u-date { font-size: 13px; color: #FFF; font-weight: 700; }
+.upcoming-row .u-date .day { color: #A78BFA; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 4px; }
+.upcoming-row .u-cust { font-size: 13px; color: #E5E7EB; cursor: pointer; text-decoration: none; }
+.upcoming-row .u-cust:hover { color: #00B4FF; text-decoration: underline; }
+.upcoming-row .u-cust .meta { font-size: 10px; color: #6B7280; }
+.upcoming-row .u-inv { font-size: 11px; color: #9CA3AF; text-align: right; font-family: monospace; }
+.upcoming-row .u-amt { font-size: 14px; color: #FFF; font-weight: 700; text-align: right; }
+
+/* Trend toggle */
+.trend-toggle { display: inline-flex; gap: 2px; padding: 2px; background: #0A0A12; border-radius: 4px; border: 1px solid #1A1A26; }
+.trend-toggle button { background: none; border: none; color: #6B7280; padding: 4px 8px; font-size: 10px; cursor: pointer; border-radius: 3px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; font-family: inherit; }
+.trend-toggle button.active { background: #00B4FF; color: #06060A; }
+.trend-toggle button:hover:not(.active) { color: #E5E7EB; }
+
+/* Top customer clickable */
+.cust-row { cursor: pointer; }
+.cust-row:hover .bar { opacity: 1.4; }
+.cust-row:hover .amt { color: #00B4FF; }
+
+/* TV-friendly tweaks for very wide screens */
+@media (min-width: 1600px) {
+  body { padding: 24px; }
+  .kpi .value { font-size: 52px; }
+  .kpi .label { font-size: 12px; }
+  .kpi .sub { font-size: 13px; }
+  .panel-title { font-size: 12px; }
+  .cust-row .name, .cust-row .amt { font-size: 14px; }
+}
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> COMMAND CENTER</div>
+    <div class="tag">Executive Operations</div>
+  </div>
+  <div class="nav-strip">
+    <span class="nav-btn active">Command Center</span>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-intelligence');return false;">Orders</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-checklist');return false;">Checklist</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-shipment-map');return false;">Map</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customers</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-supplier-detail');return false;">Suppliers</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-cash-flow');return false;">Cash Flow</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-ieepa-tracker');return false;">IEEPA</a>
+  </div>
+  <div class="status">
+    <span><span class="live-dot"></span>LIVE</span>
+    <span id="now">—</span>
+    <span class="snapshot-tag">QB SNAPSHOT 05/18/2026</span>
+  </div>
+</div>
+
+<!-- HERO KPI BAND -->
+<div class="kpi-band">
+  <div class="kpi">
+    <div class="label">MTD Sales</div>
+    <div class="value" id="kpi-mtd">—</div>
+    <div class="sub"><span class="delta dn" id="kpi-mtd-delta">—</span><span id="kpi-mtd-ly">vs LY</span></div>
+  </div>
+  <div class="kpi">
+    <div class="label">YTD Sales</div>
+    <div class="value" id="kpi-ytd">—</div>
+    <div class="sub"><span class="delta dn" id="kpi-ytd-delta">—</span><span id="kpi-ytd-ly">vs LY</span></div>
+  </div>
+  <div class="kpi accent">
+    <div class="label">Truckloads Shipped MTD</div>
+    <div class="value" id="kpi-trucks">—</div>
+    <div class="sub" id="kpi-trucks-sub">Live from operations</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Open Orders</div>
+    <div class="value" id="kpi-orders">—</div>
+    <div class="sub" id="kpi-orders-sub">Active POs in pipeline</div>
+  </div>
+  <div class="kpi warn">
+    <div class="label">A/R Outstanding</div>
+    <div class="value sm" id="kpi-ar">—</div>
+    <div class="sub" id="kpi-ar-sub">—</div>
+  </div>
+  <div class="kpi danger">
+    <div class="label">Past Due A/R</div>
+    <div class="value sm" id="kpi-pastdue">—</div>
+    <div class="sub" id="kpi-pastdue-sub">—</div>
+  </div>
+</div>
+
+<!-- ROW 2: Sales trend + financial mini-stats -->
+<div class="row2">
+  <div class="panel">
+    <div class="panel-title">
+      <span id="trend-title">Sales Trend — Trailing 24 Months</span>
+      <span class="trend-toggle" id="trend-toggle">
+        <button data-mode="24" class="active">24mo</button>
+        <button data-mode="60">60mo</button>
+        <button data-mode="yr">Yearly</button>
+      </span>
+    </div>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><span>Financial Position</span><span class="meta">YTD 2026</span></div>
+    <div class="mini-stats">
+      <div class="mini-stat">
+        <div class="ms-label">Cash on Hand</div>
+        <div class="ms-value" id="ms-cash">—</div>
+        <div class="ms-sub">Bank accounts</div>
+      </div>
+      <div class="mini-stat">
+        <div class="ms-label">Net Income YTD</div>
+        <div class="ms-value" id="ms-income">—</div>
+        <div class="ms-sub">Through 05/18/2026</div>
+      </div>
+      <div class="mini-stat" style="border-left-color:#A78BFA">
+        <div class="ms-label">Scheduled Bookings (Forward)</div>
+        <div class="ms-value" id="ms-scheduled" style="color:#A78BFA">—</div>
+        <div class="ms-sub">Invoices dated after 05/18 — pre-booked deliveries</div>
+      </div>
+      <div class="mini-stat">
+        <div class="ms-label">Active Customers YTD</div>
+        <div class="ms-value" id="ms-cust">—</div>
+        <div class="ms-sub">Distinct accounts billed</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 3: Top customers + A/R aging -->
+<div class="row3">
+  <div class="panel">
+    <div class="panel-title"><span>Top Customers — 2026 YTD</span><span class="meta">by revenue</span></div>
+    <div class="cust-list" id="topCust"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><span>A/R Aging</span><span class="meta">open balances</span></div>
+    <div class="chart-wrap" style="height:260px"><canvas id="agingChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ROW 4.5: Upcoming Deliveries -->
+<div style="margin-bottom: 18px;">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Upcoming Deliveries — Pre-Booked Schedule</span>
+      <span class="meta" id="upcoming-meta">scheduled future-dated invoices in QB</span>
+    </div>
+    <div style="padding: 12px 16px;">
+      <div class="upcoming-list" id="upcomingList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 4: Live operational pulse + alerts -->
+<div class="row4">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Operational Pulse <span class="live-dot" style="margin-left:8px"></span></span>
+      <span class="meta" id="pulse-meta">Live from Gmail</span>
+    </div>
+    <div class="pulse-feed" id="pulseFeed"><div class="loading">Loading recent activity…</div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><span>Collections Priority</span><span class="meta">past due</span></div>
+    <div class="alerts-list" id="alertsList"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// EMBEDDED QB BASELINE DATA (refreshed when Ryan re-exports & we update artifact)
+// ============================================================================
+const DATA = {
+  "snapshot_date": "2026-05-18",
+  "kpis": {
+    "mtd_sales": 98097.26,
+    "mtd_sales_ly": 275505.93,
+    "ytd_sales": 317274.58,
+    "ytd_sales_ly": 525951.11,
+    "ar_total_open": 203363.87,
+    "ar_past_due": 183927.67,
+    "cash_on_hand": 23833.22,
+    "net_income_ytd": 161765.66,
+    "active_customers_ytd": 21,
+    "scheduled_book": 131077.0,
+    "scheduled_book_2026": 131077.0
+  },
+  "sales_trend_monthly": [
+    {
+      "month": "2024-02",
+      "amount": 5148.56
+    },
+    {
+      "month": "2024-03",
+      "amount": 47007.49
+    },
+    {
+      "month": "2024-04",
+      "amount": 57935.24
+    },
+    {
+      "month": "2024-05",
+      "amount": 145174.99
+    },
+    {
+      "month": "2024-06",
+      "amount": 241837.11
+    },
+    {
+      "month": "2024-07",
+      "amount": 16218.02
+    },
+    {
+      "month": "2024-08",
+      "amount": 16585.26
+    },
+    {
+      "month": "2024-09",
+      "amount": 1480.0
+    },
+    {
+      "month": "2024-10",
+      "amount": 2035.0
+    },
+    {
+      "month": "2024-11",
+      "amount": 16336.16
+    },
+    {
+      "month": "2025-01",
+      "amount": 255881.84
+    },
+    {
+      "month": "2025-02",
+      "amount": 29241.36
+    },
+    {
+      "month": "2025-03",
+      "amount": 97038.16
+    },
+    {
+      "month": "2025-04",
+      "amount": 73246.03
+    },
+    {
+      "month": "2025-05",
+      "amount": 275505.93
+    },
+    {
+      "month": "2025-06",
+      "amount": 42693.06
+    },
+    {
+      "month": "2025-07",
+      "amount": 20782.55
+    },
+    {
+      "month": "2025-08",
+      "amount": 129125.32
+    },
+    {
+      "month": "2025-11",
+      "amount": 22054.91
+    },
+    {
+      "month": "2026-01",
+      "amount": 9442.88
+    },
+    {
+      "month": "2026-02",
+      "amount": 22437.6
+    },
+    {
+      "month": "2026-03",
+      "amount": 100235.99
+    },
+    {
+      "month": "2026-04",
+      "amount": 87060.85
+    },
+    {
+      "month": "2026-05",
+      "amount": 98097.26
+    }
+  ],
+  "top_customers_ytd": [
+    {
+      "customer": "Northern Supply,Inc.",
+      "amount": 50761.7
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "amount": 34937.49
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "amount": 31996.65
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "amount": 26481.25
+    },
+    {
+      "customer": "Kinney Pools",
+      "amount": 23780.05
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "amount": 17554.0
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "amount": 15977.45
+    },
+    {
+      "customer": "Mid-Atlantic Asphalt",
+      "amount": 14001.33
+    },
+    {
+      "customer": "Ryan Dunn  DBA/Pool Mart",
+      "amount": 12105.0
+    },
+    {
+      "customer": "Eastgate Pools & Spas",
+      "amount": 11631.06
+    }
+  ],
+  "top_scheduled_customers": [
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "amount": 25231.5
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "amount": 24033.8
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "amount": 12016.9
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "amount": 10732.5
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "amount": 10332.5
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "amount": 10224.6
+    },
+    {
+      "customer": "Kinney Pools",
+      "amount": 10136.5
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "amount": 5918.3
+    }
+  ],
+  "ar_aging": [
+    {
+      "bucket": "CURRENT",
+      "amount": 19436.2
+    },
+    {
+      "bucket": "1 - 30 days past due",
+      "amount": 48564.55
+    },
+    {
+      "bucket": "31 - 60 days past due",
+      "amount": 77961.2
+    },
+    {
+      "bucket": "61 - 90 days past due",
+      "amount": 57036.16
+    },
+    {
+      "bucket": "91 or more days past due",
+      "amount": 365.76
+    }
+  ],
+  "top_ar": [
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "amount": 49036.05
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "amount": 29809.79
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "amount": 23548.7
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "amount": 21077.72
+    },
+    {
+      "customer": "Kinney Pools",
+      "amount": 15750.18
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "amount": 11432.5
+    },
+    {
+      "customer": "Maltese Pools",
+      "amount": 11076.35
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "amount": 10732.5
+    }
+  ],
+  "open_invoices": [
+    {
+      "date": "2026-05-20",
+      "type": "Invoice",
+      "num": "3049",
+      "customer": "Kinney Pools",
+      "due": "2026-06-19",
+      "amount": 10136.5,
+      "open_balance": 10136.5,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-04-21",
+      "type": "Invoice",
+      "num": "3017",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-05-21",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-05-12",
+      "type": "Invoice",
+      "num": "3018",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-06-12",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-06-02",
+      "type": "Invoice",
+      "num": "3019",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-07-02",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "bucket": "1 - 30 days past due"
+    },
+    {
+      "date": "2026-06-16",
+      "type": "Invoice",
+      "num": "3020",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-07-16",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "bucket": "1 - 30 days past due"
+    },
+    {
+      "date": "2026-07-07",
+      "type": "Invoice",
+      "num": "3021",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-08-07",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "bucket": "CURRENT"
+    },
+    {
+      "date": "2026-05-01",
+      "type": "Invoice",
+      "num": "3045",
+      "customer": "Island Swimming Sales, Inc",
+      "due": "2026-05-31",
+      "amount": 6964.65,
+      "open_balance": 6964.65,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-05-12",
+      "type": "Invoice",
+      "num": "3046",
+      "customer": "Kinney Pools",
+      "due": "2026-06-11",
+      "amount": 6422.4,
+      "open_balance": 6422.4,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-05-20",
+      "type": "Invoice",
+      "num": "2977",
+      "customer": "Chemex Pools, Inc",
+      "due": "2026-05-20",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-05-27",
+      "type": "Invoice",
+      "num": "2978",
+      "customer": "Chemex Pools, Inc",
+      "due": "2026-05-27",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-06-01",
+      "type": "Invoice",
+      "num": "2995",
+      "customer": "Big Blue Pools & Spas LLC.",
+      "due": "2026-06-01",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-06-03",
+      "type": "Invoice",
+      "num": "2979",
+      "customer": "Chemex Pools, Inc",
+      "due": "2026-06-03",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-06-15",
+      "type": "Invoice",
+      "num": "2996",
+      "customer": "Big Blue Pools & Spas LLC.",
+      "due": "2026-06-15",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-06-24",
+      "type": "Invoice",
+      "num": "2980",
+      "customer": "Chemex Pools, Inc",
+      "due": "2026-06-24",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-05-12",
+      "type": "Invoice",
+      "num": "3047",
+      "customer": "Northern Supply,Inc.",
+      "due": "2026-06-12",
+      "amount": 6002.5,
+      "open_balance": 6002.5,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-05-26",
+      "type": "Invoice",
+      "num": "3027",
+      "customer": "Westrock Pools",
+      "due": "2026-05-26",
+      "amount": 5908.45,
+      "open_balance": 5908.45,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-05-12",
+      "type": "Invoice",
+      "num": "2973",
+      "customer": "Jamestown Zagers Pool & Spa",
+      "due": "2026-06-11",
+      "amount": 5866.25,
+      "open_balance": 5866.25,
+      "bucket": "31 - 60 days past due"
+    },
+    {
+      "date": "2026-05-18",
+      "type": "Invoice",
+      "num": "3051",
+      "customer": "Joe Domiano DBA Pool Fection",
+      "due": "2026-05-19",
+      "amount": 5815.9,
+      "open_balance": 5815.9,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-05-01",
+      "type": "Invoice",
+      "num": "3044",
+      "customer": "Chemex Pools, Inc",
+      "due": "2026-05-02",
+      "amount": 5779.65,
+      "open_balance": 5779.65,
+      "bucket": "61 - 90 days past due"
+    },
+    {
+      "date": "2026-05-11",
+      "type": "Invoice",
+      "num": "2993",
+      "customer": "Big Blue Pools & Spas LLC.",
+      "due": "2026-05-11",
+      "amount": 5765.9,
+      "open_balance": 5765.9,
+      "bucket": "61 - 90 days past due"
+    }
+  ]
+};
+
+const fmt = {
+  money: (n) => n == null ? "—" : "$" + Math.round(n).toLocaleString("en-US"),
+  moneyK: (n) => {
+    if (n == null) return "—";
+    if (Math.abs(n) >= 1e6) return "$" + (n/1e6).toFixed(1) + "M";
+    if (Math.abs(n) >= 1e3) return "$" + (n/1e3).toFixed(0) + "K";
+    return "$" + Math.round(n);
+  },
+  pct: (n) => (n > 0 ? "+" : "") + n.toFixed(0) + "%",
+  num: (n) => n == null ? "—" : n.toLocaleString("en-US"),
+  shortDate: (iso) => {
+    const d = new Date(iso);
+    return (d.getMonth()+1) + "/" + d.getDate();
+  }
+};
+
+function setDelta(elId, current, prior, suffix="") {
+  const el = document.getElementById(elId);
+  if (prior <= 0) { el.textContent = "n/a"; el.className = "delta neu"; return; }
+  const pct = ((current - prior) / prior) * 100;
+  el.textContent = fmt.pct(pct);
+  el.className = "delta " + (pct >= 0 ? "up" : "dn");
+}
+
+// Render baseline KPIs immediately
+const k = DATA.kpis;
+document.getElementById("kpi-mtd").textContent = fmt.moneyK(k.mtd_sales);
+setDelta("kpi-mtd-delta", k.mtd_sales, k.mtd_sales_ly);
+document.getElementById("kpi-mtd-ly").textContent = "vs " + fmt.moneyK(k.mtd_sales_ly) + " May '25";
+document.getElementById("kpi-ytd").textContent = fmt.moneyK(k.ytd_sales);
+setDelta("kpi-ytd-delta", k.ytd_sales, k.ytd_sales_ly);
+document.getElementById("kpi-ytd-ly").textContent = "vs " + fmt.moneyK(k.ytd_sales_ly) + " same period '25";
+document.getElementById("kpi-ar").textContent = fmt.moneyK(k.ar_total_open);
+document.getElementById("kpi-ar-sub").textContent = "across " + DATA.top_ar.length + "+ accounts";
+document.getElementById("kpi-pastdue").textContent = fmt.moneyK(k.ar_past_due);
+const pdPct = k.ar_total_open > 0 ? (k.ar_past_due / k.ar_total_open * 100) : 0;
+document.getElementById("kpi-pastdue-sub").textContent = pdPct.toFixed(0) + "% of total A/R";
+document.getElementById("ms-cash").textContent = fmt.moneyK(k.cash_on_hand);
+document.getElementById("ms-income").textContent = fmt.moneyK(k.net_income_ytd);
+document.getElementById("ms-scheduled").textContent = fmt.moneyK(k.scheduled_book);
+document.getElementById("ms-cust").textContent = fmt.num(k.active_customers_ytd);
+
+// Now clock
+function tickClock() {
+  const d = new Date();
+  const opts = { hour: "2-digit", minute: "2-digit", hour12: false };
+  document.getElementById("now").textContent = (d.getMonth()+1).toString().padStart(2,"0") + "/" + d.getDate().toString().padStart(2,"0") + " " + d.toLocaleTimeString("en-US", opts);
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// ============================================================================
+// CHARTS
+// ============================================================================
+Chart.defaults.color = "#9CA3AF";
+Chart.defaults.borderColor = "#1A1A26";
+Chart.defaults.font.family = '-apple-system, "Segoe UI", Inter, sans-serif';
+
+// ============================================================================
+// EXTENDED DATA — 60-month trend, 15-year yearly, 20 upcoming deliveries
+// ============================================================================
+const EXT = {
+  "snapshot_date": "2026-05-18",
+  "monthly_60mo": [
+    {
+      "month": "2020-07",
+      "amount": 8391.6
+    },
+    {
+      "month": "2020-08",
+      "amount": 8447.05
+    },
+    {
+      "month": "2020-11",
+      "amount": 3197.77
+    },
+    {
+      "month": "2020-12",
+      "amount": 18048.8
+    },
+    {
+      "month": "2021-01",
+      "amount": 431346.51
+    },
+    {
+      "month": "2021-02",
+      "amount": 48634.95
+    },
+    {
+      "month": "2021-03",
+      "amount": 66716.17
+    },
+    {
+      "month": "2021-04",
+      "amount": 64930.26
+    },
+    {
+      "month": "2021-05",
+      "amount": 109799.03
+    },
+    {
+      "month": "2021-06",
+      "amount": 369591.45
+    },
+    {
+      "month": "2021-07",
+      "amount": 27385.46
+    },
+    {
+      "month": "2021-08",
+      "amount": 5183.72
+    },
+    {
+      "month": "2021-09",
+      "amount": 1362.4
+    },
+    {
+      "month": "2021-10",
+      "amount": 10135.68
+    },
+    {
+      "month": "2021-11",
+      "amount": 5365.21
+    },
+    {
+      "month": "2022-01",
+      "amount": 10730.42
+    },
+    {
+      "month": "2022-02",
+      "amount": 11019.9
+    },
+    {
+      "month": "2022-03",
+      "amount": 64250.57
+    },
+    {
+      "month": "2022-04",
+      "amount": 72032.9
+    },
+    {
+      "month": "2022-05",
+      "amount": 104688.23
+    },
+    {
+      "month": "2022-06",
+      "amount": 73355.64
+    },
+    {
+      "month": "2022-07",
+      "amount": 18211.12
+    },
+    {
+      "month": "2022-08",
+      "amount": 103529.03
+    },
+    {
+      "month": "2022-09",
+      "amount": 2352.75
+    },
+    {
+      "month": "2022-10",
+      "amount": 11125.18
+    },
+    {
+      "month": "2023-01",
+      "amount": 96264.49
+    },
+    {
+      "month": "2023-02",
+      "amount": 10107.05
+    },
+    {
+      "month": "2023-03",
+      "amount": 44239.65
+    },
+    {
+      "month": "2023-04",
+      "amount": 75617.29
+    },
+    {
+      "month": "2023-05",
+      "amount": 125711.28
+    },
+    {
+      "month": "2023-06",
+      "amount": 149439.45
+    },
+    {
+      "month": "2023-07",
+      "amount": 20947.91
+    },
+    {
+      "month": "2023-08",
+      "amount": 50686.06
+    },
+    {
+      "month": "2023-09",
+      "amount": 4721.92
+    },
+    {
+      "month": "2023-10",
+      "amount": 32534.26
+    },
+    {
+      "month": "2024-01",
+      "amount": 231551.59
+    },
+    {
+      "month": "2024-02",
+      "amount": 5148.56
+    },
+    {
+      "month": "2024-03",
+      "amount": 47007.49
+    },
+    {
+      "month": "2024-04",
+      "amount": 57935.24
+    },
+    {
+      "month": "2024-05",
+      "amount": 145174.99
+    },
+    {
+      "month": "2024-06",
+      "amount": 241837.11
+    },
+    {
+      "month": "2024-07",
+      "amount": 16218.02
+    },
+    {
+      "month": "2024-08",
+      "amount": 16585.26
+    },
+    {
+      "month": "2024-09",
+      "amount": 1480.0
+    },
+    {
+      "month": "2024-10",
+      "amount": 2035.0
+    },
+    {
+      "month": "2024-11",
+      "amount": 16336.16
+    },
+    {
+      "month": "2025-01",
+      "amount": 255881.84
+    },
+    {
+      "month": "2025-02",
+      "amount": 29241.36
+    },
+    {
+      "month": "2025-03",
+      "amount": 97038.16
+    },
+    {
+      "month": "2025-04",
+      "amount": 73246.03
+    },
+    {
+      "month": "2025-05",
+      "amount": 275505.93
+    },
+    {
+      "month": "2025-06",
+      "amount": 42693.06
+    },
+    {
+      "month": "2025-07",
+      "amount": 20782.55
+    },
+    {
+      "month": "2025-08",
+      "amount": 129125.32
+    },
+    {
+      "month": "2025-11",
+      "amount": 22054.91
+    },
+    {
+      "month": "2026-01",
+      "amount": 9442.88
+    },
+    {
+      "month": "2026-02",
+      "amount": 22437.6
+    },
+    {
+      "month": "2026-03",
+      "amount": 100235.99
+    },
+    {
+      "month": "2026-04",
+      "amount": 87060.85
+    },
+    {
+      "month": "2026-05",
+      "amount": 98097.26
+    }
+  ],
+  "yearly_trend": [
+    {
+      "year": "2012",
+      "amount": 262338.84
+    },
+    {
+      "year": "2013",
+      "amount": 363089.89
+    },
+    {
+      "year": "2014",
+      "amount": 392711.52
+    },
+    {
+      "year": "2015",
+      "amount": 221684.71
+    },
+    {
+      "year": "2016",
+      "amount": 295734.69
+    },
+    {
+      "year": "2017",
+      "amount": 553376.93
+    },
+    {
+      "year": "2018",
+      "amount": 401256.4
+    },
+    {
+      "year": "2019",
+      "amount": 661374.92
+    },
+    {
+      "year": "2020",
+      "amount": 460227.85
+    },
+    {
+      "year": "2021",
+      "amount": 1140450.84
+    },
+    {
+      "year": "2022",
+      "amount": 471295.74
+    },
+    {
+      "year": "2023",
+      "amount": 610269.36
+    },
+    {
+      "year": "2024",
+      "amount": 781309.42
+    },
+    {
+      "year": "2025",
+      "amount": 945569.16
+    },
+    {
+      "year": "2026",
+      "amount": 317274.58
+    }
+  ],
+  "upcoming_deliveries": [
+    {
+      "customer": "Chemex Pools, Inc",
+      "date": "2026-05-20",
+      "amount": 6008.45,
+      "inv_num": "2977",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Kinney Pools",
+      "date": "2026-05-20",
+      "amount": 10136.5,
+      "inv_num": "3049",
+      "products": [
+        "IC5",
+        "RCS",
+        "PPS"
+      ]
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "date": "2026-05-26",
+      "amount": 5062.3,
+      "inv_num": "3048",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Westrock Pools",
+      "date": "2026-05-26",
+      "amount": 5908.45,
+      "inv_num": "3027",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "date": "2026-05-27",
+      "amount": 6008.45,
+      "inv_num": "2978",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Alpine Pools,Inc.",
+      "date": "2026-06-01",
+      "amount": 5316.25,
+      "inv_num": "2961",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "date": "2026-06-01",
+      "amount": 6008.45,
+      "inv_num": "2995",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "date": "2026-06-02",
+      "amount": 8410.5,
+      "inv_num": "3019",
+      "products": [
+        "Sand 50 LB",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "date": "2026-06-03",
+      "amount": 6008.45,
+      "inv_num": "2979",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "date": "2026-06-07",
+      "amount": 5166.25,
+      "inv_num": "2955",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "date": "2026-06-08",
+      "amount": 5366.25,
+      "inv_num": "2948",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "date": "2026-06-09",
+      "amount": 5162.3,
+      "inv_num": "3052",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "date": "2026-06-14",
+      "amount": 5566.25,
+      "inv_num": "2974",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "date": "2026-06-15",
+      "amount": 6008.45,
+      "inv_num": "2996",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "date": "2026-06-15",
+      "amount": 5918.3,
+      "inv_num": "2982",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "date": "2026-06-16",
+      "amount": 8410.5,
+      "inv_num": "3020",
+      "products": [
+        "Sand 50 LB",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "date": "2026-06-21",
+      "amount": 5166.25,
+      "inv_num": "2956",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "date": "2026-06-24",
+      "amount": 6008.45,
+      "inv_num": "2980",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "date": "2026-07-07",
+      "amount": 8410.5,
+      "inv_num": "3021",
+      "products": [
+        "Sand 50 LB",
+        "Freight"
+      ]
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "date": "2026-07-27",
+      "amount": 5366.25,
+      "inv_num": "2949",
+      "products": [
+        "SKPS",
+        "Freight"
+      ]
+    }
+  ]
+};
+
+// Sales trend chart with toggle (24mo / 60mo / Yearly)
+let trendChart = null;
+function renderTrendChart(mode) {
+  if (trendChart) { trendChart.destroy(); trendChart = null; }
+  const ctx = document.getElementById("trendChart").getContext("2d");
+  const grad = ctx.createLinearGradient(0,0,0,200);
+  grad.addColorStop(0, "rgba(0,180,255,0.95)");
+  grad.addColorStop(1, "rgba(0,180,255,0.20)");
+
+  let labels = [], amounts = [], priorOverlay = [], title = "", showPrior = true;
+
+  if (mode === "yr") {
+    showPrior = false;
+    title = "Sales Trend — 15 Years (Annual)";
+    const yr = EXT.yearly_trend;
+    labels = yr.map(d => d.year);
+    amounts = yr.map(d => d.amount);
+  } else {
+    const n = mode === "60" ? 60 : 24;
+    title = mode === "60" ? "Sales Trend — Trailing 60 Months (5yr)" : "Sales Trend — Trailing 24 Months";
+    const src = EXT.monthly_60mo.slice(-n);
+    const months = src.map(d => d.month);
+    amounts = src.map(d => d.amount);
+    const priorMap = {};
+    src.forEach(d => {
+      const [y,m] = d.month.split("-");
+      priorMap[(parseInt(y)+1) + "-" + m] = d.amount;
+    });
+    priorOverlay = months.map(m => priorMap[m] ?? null);
+    const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    labels = months.map(m => {
+      const [y, mo] = m.split("-");
+      return monthNames[parseInt(mo)-1] + " '" + y.slice(2);
+    });
+  }
+  document.getElementById("trend-title").textContent = title;
+
+  const datasets = [{ type: "bar", label: "Sales", data: amounts, backgroundColor: grad, borderRadius: 4, borderWidth: 0, order: 2 }];
+  if (showPrior) {
+    datasets.push({ type: "line", label: "Prior year", data: priorOverlay, borderColor: "#6B7280", backgroundColor: "transparent", borderWidth: 1.5, pointRadius: 0, borderDash: [4,4], tension: 0.25, order: 1 });
+  }
+
+  trendChart = new Chart(ctx, {
+    data: { labels: labels, datasets: datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: showPrior, position: "top", align: "end", labels: { boxWidth: 10, font: { size: 11 } } },
+        tooltip: {
+          backgroundColor: "#0A0A12", borderColor: "#1F1F2E", borderWidth: 1, titleColor: "#FFF", bodyColor: "#E5E7EB",
+          callbacks: { label: (c) => c.dataset.label + ": " + fmt.money(c.parsed.y) }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true } },
+        y: { grid: { color: "#13131C" }, ticks: { font: { size: 10 }, callback: (v) => "$" + (v/1000).toFixed(0) + "K" } }
+      }
+    }
+  });
+}
+renderTrendChart("24");
+document.querySelectorAll("#trend-toggle button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("#trend-toggle button").forEach(x => x.classList.toggle("active", x === b));
+    renderTrendChart(b.dataset.mode);
+  };
+});
+
+// Upcoming Deliveries panel
+(function() {
+  const today = new Date();
+  const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const html = EXT.upcoming_deliveries.map(u => {
+    const d = new Date(u.date);
+    const days = Math.round((d - today) / (1000*60*60*24));
+    const imminent = days <= 14 ? "imminent" : "";
+    const dStr = (d.getMonth()+1) + "/" + d.getDate();
+    const dow = dayNames[d.getDay()];
+    const prods = (u.products && u.products.length) ? u.products.join(" · ") : "";
+    return `
+      <div class="upcoming-row ${imminent}">
+        <div class="u-date">${dStr}<span class="day">${dow} · ${days}d</span></div>
+        <div class="u-cust" onclick="openCustomer('${u.customer.replace(/'/g, "\\'")}')">
+          ${u.customer}
+          <div class="meta">${prods}</div>
+        </div>
+        <div class="u-inv" style="cursor:pointer" onclick="openChecklist('${u.inv_num}')" title="Open order checklist">Inv #${u.inv_num} ↗</div>
+        <div class="u-amt">${fmt.moneyK(u.amount)}</div>
+      </div>`;
+  }).join("");
+  document.getElementById("upcomingList").innerHTML = html;
+  const totalUp = EXT.upcoming_deliveries.reduce((s,u) => s + u.amount, 0);
+  document.getElementById("upcoming-meta").textContent =
+    `${EXT.upcoming_deliveries.length} pre-booked · ${fmt.moneyK(totalUp)} total · earliest ${EXT.upcoming_deliveries[0] ? EXT.upcoming_deliveries[0].date.slice(5).replace("-","/") : '—'}`;
+})();
+
+// Customer click → open Customer Detail artifact with the customer pre-selected
+function openCustomer(name) {
+  try {
+    if (window.cowork && window.cowork.openArtifact) {
+      window.cowork.openArtifact("powderpak-customer-detail", { customer: name });
+      return;
+    }
+  } catch(e) {}
+  window.cowork && window.cowork.openArtifact && window.cowork.openArtifact("powderpak-customer-detail");
+}
+function openChecklist(invNum) {
+  try {
+    if (window.cowork && window.cowork.openArtifact) {
+      window.cowork.openArtifact("powderpak-order-checklist", { inv: invNum });
+      return;
+    }
+  } catch(e) {}
+  window.cowork && window.cowork.openArtifact && window.cowork.openArtifact("powderpak-order-checklist");
+}
+
+// A/R aging chart
+(fun

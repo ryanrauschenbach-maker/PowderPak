@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — Cash Flow Forecast</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; gap: 20px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 10px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-btn { font-size: 11px; padding: 7px 12px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+.status { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; }
+.live-dot { width: 7px; height: 7px; background: #10B981; border-radius: 50%; box-shadow: 0 0 8px #10B981; animation: pulseDot 2s infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* KPI strip */
+.kpi-band { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.kpi { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 16px 20px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: 0.4; }
+.kpi .label { font-size: 10px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 8px; }
+.kpi .val { font-size: 28px; font-weight: 700; color: #FFF; line-height: 1; letter-spacing: -0.02em; }
+.kpi .sub { font-size: 11px; color: #9CA3AF; margin-top: 6px; }
+.kpi.now { color: #00B4FF; }
+.kpi.d30 { color: #10B981; }
+.kpi.d60 { color: #10B981; }
+.kpi.d90 { color: #10B981; }
+.kpi.risk { color: #F59E0B; }
+.kpi .val.dn { color: #EF4444; }
+
+.row { display: grid; gap: 12px; margin-bottom: 14px; }
+.row.split-2 { grid-template-columns: 2fr 1fr; }
+.row.split-3 { grid-template-columns: 1fr 1fr 1fr; }
+.panel { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; overflow: hidden; }
+.panel-title { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1A1A26; }
+
+.chart-wrap { position: relative; height: 320px; padding: 12px 16px 16px; }
+
+/* Flows tables */
+.flows-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.flows-tbl th { text-align: right; padding: 10px 12px; font-size: 10px; color: #6B7280; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; border-bottom: 1px solid #1A1A26; }
+.flows-tbl th:first-child { text-align: left; }
+.flows-tbl td { padding: 8px 12px; border-bottom: 1px solid #13131C; text-align: right; }
+.flows-tbl td:first-child { text-align: left; color: #E5E7EB; }
+.flows-tbl td.total { font-weight: 700; color: #FFF; font-size: 13px; border-top: 1px solid #1F1F2E; padding-top: 10px; }
+.flows-tbl tr.in td { color: #10B981; }
+.flows-tbl tr.out td { color: #EF4444; }
+.flows-tbl tr.in td.label, .flows-tbl tr.out td.label { color: #E5E7EB; }
+.flows-tbl tr.total td { color: #FFF; font-weight: 700; border-top: 1px solid #1F1F2E; padding-top: 12px; }
+
+/* Risk / assumptions */
+.note { padding: 14px 18px; background: #0A0A12; border-radius: 6px; margin: 14px; font-size: 12px; color: #9CA3AF; line-height: 1.5; }
+.note strong { color: #FFF; }
+.note.warn { border-left: 3px solid #F59E0B; }
+.note.good { border-left: 3px solid #10B981; }
+
+.assumptions { padding: 14px 18px; font-size: 12px; color: #9CA3AF; line-height: 1.6; }
+.assumptions .row-l { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #13131C; }
+.assumptions .row-l .l { color: #6B7280; }
+.assumptions .row-l .v { color: #FFF; font-weight: 600; font-variant-numeric: tabular-nums; }
+.assumptions .row-l.section { margin-top: 10px; padding-top: 10px; border-top: 1px solid #1A1A26; border-bottom: none; }
+.assumptions .row-l.section .l { color: #00B4FF; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 700; }
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> CASH FLOW FORECAST</div>
+    <div class="tag">90-Day Projection</div>
+  </div>
+  <div class="nav">
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-command-center');return false;">⟵ Command Center</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-intelligence');return false;">Order Intelligence</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-shipment-map');return false;">Shipment Map</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customer Detail</a>
+    <span class="nav-btn active">Cash Flow</span>
+  </div>
+  <div class="status"><span class="live-dot"></span>LIVE · QB 05/18</div>
+</div>
+
+<!-- KPI BAND -->
+<div class="kpi-band">
+  <div class="kpi now">
+    <div class="label">Cash Today</div>
+    <div class="val" id="k-now">—</div>
+    <div class="sub">TD Bank + accounts</div>
+  </div>
+  <div class="kpi d30">
+    <div class="label">Projected +30d</div>
+    <div class="val" id="k-30">—</div>
+    <div class="sub" id="k-30-sub">—</div>
+  </div>
+  <div class="kpi d60">
+    <div class="label">Projected +60d</div>
+    <div class="val" id="k-60">—</div>
+    <div class="sub" id="k-60-sub">—</div>
+  </div>
+  <div class="kpi d90">
+    <div class="label">Projected +90d</div>
+    <div class="val" id="k-90">—</div>
+    <div class="sub" id="k-90-sub">—</div>
+  </div>
+  <div class="kpi risk">
+    <div class="label">Minimum Cash Point</div>
+    <div class="val" id="k-min">—</div>
+    <div class="sub" id="k-min-sub">—</div>
+  </div>
+</div>
+
+<!-- Main chart -->
+<div class="row split-2">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Daily Cash Position — 90 Day Forecast</span>
+      <span style="font-size:11px;color:#9CA3AF">includes 30-day weighted A/R collection + scheduled deliveries</span>
+    </div>
+    <div class="chart-wrap"><canvas id="cashChart"></canvas></div>
+    <div class="note good" id="risk-note" style="display:none"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><span>Assumptions</span><span style="font-size:11px;color:#9CA3AF">edit in QB exports / Gmail</span></div>
+    <div class="assumptions" id="assumptions"></div>
+  </div>
+</div>
+
+<!-- Flows breakdown -->
+<div class="row split-2">
+  <div class="panel">
+    <div class="panel-title"><span>Expected Inflows</span><span style="font-size:11px;color:#10B981">money in</span></div>
+    <table class="flows-tbl" id="inflows-tbl"></table>
+  </div>
+  <div class="panel">
+    <div class="panel-title"><span>Expected Outflows</span><span style="font-size:11px;color:#EF4444">money out</span></div>
+    <table class="flows-tbl" id="outflows-tbl"></table>
+  </div>
+</div>
+
+<script>
+const DATA = {"today": "2026-05-30", "snapshot": "2026-05-18", "cogs_method": "Per-customer COGS from 12mo QB GL. Customer payment timing from per-customer 24mo avg days-to-pay (real data, not estimates). Supplier payment: CEL/Buckmans/US Silica net-30 from delivery (dad uses dated checks which clear at due date \u2014 no double count with QB Bill Payment entries since model uses bank-side timing).", "starting_cash_90d_ago": -84259.22, "cash_now": 23833.22, "projection": {"cash_30d": 261584.72, "cash_60d": 240797.57, "cash_90d": 239623.09, "min_cash": 20461.54, "min_date": "2026-05-31"}, "inflows": {"p30": 272172.71, "p60": 42764.04, "p90": 16391.95, "total": 331328.7}, "outflows": {"p30": 31568.31, "p60": 63551.24, "p90": 17566.49, "total": 112686.04}, "supplier_ratios": {"Chemical Equipment Labs of DE,Inc.": 0.7103, "Qingdao Hot Chemicals Co.,LTD.": 0.9515}, "payment_patterns": {"Westrock Pools": {"avg_days_to_pay": 13.0, "is_prepaid": false, "sample_size": 6}, "Big Blue Pools & Spas LLC.": {"avg_days_to_pay": 12.7, "is_prepaid": false, "sample_size": 15}, "New Harry's Discount, LLC": {"avg_days_to_pay": 33.2, "is_prepaid": false, "sample_size": 5}, "Northern Supply,Inc.": {"avg_days_to_pay": 14.7, "is_prepaid": false, "sample_size": 12}, "Montalbano's Pool & Spa": {"avg_days_to_pay": 12.5, "is_prepaid": false, "sample_size": 4}, "Chemex Pools, Inc": {"avg_days_to_pay": 5.1, "is_prepaid": true, "sample_size": 17}, "Kinney Pools": {"avg_days_to_pay": 12.8, "is_prepaid": true, "sample_size": 14}, "Niagara Pools & Spas": {"avg_days_to_pay": 25.0, "is_prepaid": false, "sample_size": 3}, "Buchmyer's Pools,Inc": {"avg_days_to_pay": 18.0, "is_prepaid": false, "sample_size": 3}, "Alpine Pools,Inc.": {"avg_days_to_pay": 22.2, "is_prepaid": false, "sample_size": 5}, "Orange County Pools": {"avg_days_to_pay": 13.6, "is_prepaid": false, "sample_size": 5}, "Island Swimming Sales, Inc": {"avg_days_to_pay": 22.5, "is_prepaid": true, "sample_size": 13}, "Jamestown Zagers Pool & Spa": {"avg_days_to_pay": 28.0, "is_prepaid": false, "sample_size": 4}, "Eastgate Pools & Spas": {"avg_days_to_pay": 21.1, "is_prepaid": false, "sample_size": 8}, "Glaser Ent. DBA East Coast Leisure": {"avg_days_to_pay": 17.4, "is_prepaid": false, "sample_size": 11}, "The Pool Place": {"avg_days_to_pay": 3.5, "is_prepaid": true, "sample_size": 2}, "Henry Bona Pools": {"avg_days_to_pay": 16.0, "is_prepaid": true, "sample_size": 1}, "Pleasure Pools And Spas": {"avg_days_to_pay": 0.0, "is_prepaid": true, "sample_size": 1}, "Maltese Pools": {"avg_days_to_pay": 8.6, "is_prepaid": false, "sample_size": 5}, "Accu Care Supply, Inc.": {"avg_days_to_pay": 17.5, "is_prepaid": false, "sample_size": 4}, "Mid-Atlantic Asphalt": {"avg_days_to_pay": 6.8, "is_prepaid": true, "sample_size": 12}, "Nancy Knickerbocker": {"avg_days_to_pay": 25.2, "is_prepaid": false, "sample_size": 6}, "Ryan Dunn  DBA/Pool Mart": {"avg_days_to_pay": 31.5, "is_prepaid": false, "sample_size": 4}, "Joe Domiano DBA Pool Fection": {"avg_days_to_pay": 0.0, "is_prepaid": true, "sample_size": 2}, "Rob Lawler": {"avg_days_to_pay": 30.0, "is_prepaid": false, "sample_size": 1}}, "daily_opex_actual": 259.36, "rev_12mo": 551952.77, "supp_12mo": 465800.61, "daily": [{"date": "2026-03-01", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84259.22, "events": []}, {"date": "2026-03-02", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84259.22, "events": []}, {"date": "2026-03-03", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84259.22, "events": []}, {"date": "2026-03-04", "is_actual": true, "inflow_actual": 0, "outflow_actual": 1.99, "inflow_proj": 0, "outflow_proj": 0, "cash": -84261.21, "events": []}, {"date": "2026-03-05", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84261.21, "events": []}, {"date": "2026-03-06", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84261.21, "events": []}, {"date": "2026-03-07", "is_actual": true, "inflow_actual": 0, "outflow_actual": 60.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84321.21, "events": []}, {"date": "2026-03-08", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -84321.21, "events": []}, {"date": "2026-03-09", "is_actual": true, "inflow_actual": 0, "outflow_actual": 6000.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -90321.21, "events": []}, {"date": "2026-03-10", "is_actual": true, "inflow_actual": 0, "outflow_actual": 1500.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91821.21, "events": []}, {"date": "2026-03-11", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91821.21, "events": []}, {"date": "2026-03-12", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91821.21, "events": []}, {"date": "2026-03-13", "is_actual": true, "inflow_actual": 0, "outflow_actual": 106.72, "inflow_proj": 0, "outflow_proj": 0, "cash": -91927.93, "events": []}, {"date": "2026-03-14", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91927.93, "events": []}, {"date": "2026-03-15", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91927.93, "events": []}, {"date": "2026-03-16", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -91927.93, "events": []}, {"date": "2026-03-17", "is_actual": true, "inflow_actual": 0, "outflow_actual": 649.21, "inflow_proj": 0, "outflow_proj": 0, "cash": -92577.14, "events": []}, {"date": "2026-03-18", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -92577.14, "events": []}, {"date": "2026-03-19", "is_actual": true, "inflow_actual": 5439.38, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -87137.76, "events": []}, {"date": "2026-03-20", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -87137.76, "events": []}, {"date": "2026-03-21", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -87137.76, "events": []}, {"date": "2026-03-22", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -87137.76, "events": []}, {"date": "2026-03-23", "is_actual": true, "inflow_actual": 6244.070000000001, "outflow_actual": 8000.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -88893.69, "events": []}, {"date": "2026-03-24", "is_actual": true, "inflow_actual": 11114.8, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -77778.89, "events": []}, {"date": "2026-03-25", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -77778.89, "events": []}, {"date": "2026-03-26", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -77778.89, "events": []}, {"date": "2026-03-27", "is_actual": true, "inflow_actual": 0, "outflow_actual": 85.49000000000001, "inflow_proj": 0, "outflow_proj": 0, "cash": -77864.38, "events": []}, {"date": "2026-03-28", "is_actual": true, "inflow_actual": 18457.5, "outflow_actual": 362.34, "inflow_proj": 0, "outflow_proj": 0, "cash": -59769.22, "events": []}, {"date": "2026-03-29", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -59769.22, "events": []}, {"date": "2026-03-30", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -59769.22, "events": []}, {"date": "2026-03-31", "is_actual": true, "inflow_actual": 0, "outflow_actual": 3.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -59772.22, "events": []}, {"date": "2026-04-01", "is_actual": true, "inflow_actual": 26980.969999999998, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -32791.25, "events": []}, {"date": "2026-04-02", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -32791.25, "events": []}, {"date": "2026-04-03", "is_actual": true, "inflow_actual": 3694.95, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -29096.3, "events": []}, {"date": "2026-04-04", "is_actual": true, "inflow_actual": 0, "outflow_actual": 13208.8, "inflow_proj": 0, "outflow_proj": 0, "cash": -42305.1, "events": []}, {"date": "2026-04-05", "is_actual": true, "inflow_actual": 0, "outflow_actual": 4509.95, "inflow_proj": 0, "outflow_proj": 0, "cash": -46815.05, "events": []}, {"date": "2026-04-06", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -46815.05, "events": []}, {"date": "2026-04-07", "is_actual": true, "inflow_actual": 0, "outflow_actual": 260.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -47075.05, "events": []}, {"date": "2026-04-08", "is_actual": true, "inflow_actual": 10553.4, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -36521.65, "events": []}, {"date": "2026-04-09", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -36521.65, "events": []}, {"date": "2026-04-10", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -36521.65, "events": []}, {"date": "2026-04-11", "is_actual": true, "inflow_actual": 0, "outflow_actual": 2114.51, "inflow_proj": 0, "outflow_proj": 0, "cash": -38636.16, "events": []}, {"date": "2026-04-12", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -38636.16, "events": []}, {"date": "2026-04-13", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -38636.16, "events": []}, {"date": "2026-04-14", "is_actual": true, "inflow_actual": 0, "outflow_actual": 90.7, "inflow_proj": 0, "outflow_proj": 0, "cash": -38726.86, "events": []}, {"date": "2026-04-15", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -38726.86, "events": []}, {"date": "2026-04-16", "is_actual": true, "inflow_actual": 18890.2, "outflow_actual": 229.95, "inflow_proj": 0, "outflow_proj": 0, "cash": -20066.61, "events": []}, {"date": "2026-04-17", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -20066.61, "events": []}, {"date": "2026-04-18", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -20066.61, "events": []}, {"date": "2026-04-19", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -20066.61, "events": []}, {"date": "2026-04-20", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -20066.61, "events": []}, {"date": "2026-04-21", "is_actual": true, "inflow_actual": 17704.22, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -2362.39, "events": []}, {"date": "2026-04-22", "is_actual": true, "inflow_actual": 5044.95, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 2682.56, "events": []}, {"date": "2026-04-23", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 2682.56, "events": []}, {"date": "2026-04-24", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 2682.56, "events": []}, {"date": "2026-04-25", "is_actual": true, "inflow_actual": 0, "outflow_actual": 7952.0, "inflow_proj": 0, "outflow_proj": 0, "cash": -5269.44, "events": []}, {"date": "2026-04-26", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": -5269.44, "events": []}, {"date": "2026-04-27", "is_actual": true, "inflow_actual": 16943.75, "outflow_actual": 71.09, "inflow_proj": 0, "outflow_proj": 0, "cash": 11603.22, "events": []}, {"date": "2026-04-28", "is_actual": true, "inflow_actual": 0, "outflow_actual": 949.8, "inflow_proj": 0, "outflow_proj": 0, "cash": 10653.42, "events": []}, {"date": "2026-04-29", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10653.42, "events": []}, {"date": "2026-04-30", "is_actual": true, "inflow_actual": 0, "outflow_actual": 3.0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10650.42, "events": []}, {"date": "2026-05-01", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10650.42, "events": []}, {"date": "2026-05-02", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10650.42, "events": []}, {"date": "2026-05-03", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10650.42, "events": []}, {"date": "2026-05-04", "is_actual": true, "inflow_actual": 406.98, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 11057.4, "events": []}, {"date": "2026-05-05", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 11057.4, "events": []}, {"date": "2026-05-06", "is_actual": true, "inflow_actual": 0, "outflow_actual": 60.0, "inflow_proj": 0, "outflow_proj": 0, "cash": 10997.4, "events": []}, {"date": "2026-05-07", "is_actual": true, "inflow_actual": 13014.9, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 24012.3, "events": []}, {"date": "2026-05-08", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 24012.3, "events": []}, {"date": "2026-05-09", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 24012.3, "events": []}, {"date": "2026-05-10", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 24012.3, "events": []}, {"date": "2026-05-11", "is_actual": true, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 24012.3, "events": []}, {"date": "2026-05-12", "is_actual": true, "inflow_actual": 11616.9, "outflow_actual": 9997.8, "inflow_proj": 0, "outflow_proj": 0, "cash": 25631.4, "events": []}, {"date": "2026-05-13", "is_actual": true, "inflow_actual": 0, "outflow_actual": 103.74, "inflow_proj": 0, "outflow_proj": 0, "cash": 25527.66, "events": []}, {"date": "2026-05-14", "is_actual": true, "inflow_actual": 14140.85, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 0, "cash": 39668.51, "events": []}, {"date": "2026-05-15", "is_actual": true, "inflow_actual": 11277.22, "outflow_actual": 4837.85, "inflow_proj": 0, "outflow_proj": 0, "cash": 46107.88, "events": []}, {"date": "2026-05-16", "is_actual": true, "inflow_actual": 0, "outflow_actual": 17910.7, "inflow_proj": 0, "outflow_proj": 0, "cash": 28197.18, "events": []}, {"date": "2026-05-17", "is_actual": true, "inflow_actual": 0, "outflow_actual": 5789.1, "inflow_proj": 0, "outflow_proj": 0, "cash": 22408.08, "events": []}, {"date": "2026-05-18", "is_actual": true, "inflow_actual": 6008.45, "outflow_actual": 4583.31, "inflow_proj": 0, "outflow_proj": 0, "cash": 23833.22, "events": []}, {"date": "2026-05-19", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 23573.86, "events": []}, {"date": "2026-05-20", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 23314.5, "events": []}, {"date": "2026-05-21", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 23055.14, "events": []}, {"date": "2026-05-22", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 22795.78, "events": []}, {"date": "2026-05-23", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 22536.42, "events": []}, {"date": "2026-05-24", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 22277.06, "events": []}, {"date": "2026-05-25", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 22017.7, "events": []}, {"date": "2026-05-26", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 21758.34, "events": []}, {"date": "2026-05-27", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 21498.98, "events": []}, {"date": "2026-05-28", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 21239.62, "events": []}, {"date": "2026-05-29", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 20980.26, "events": []}, {"date": "2026-05-30", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 20720.9, "events": []}, {"date": "2026-05-31", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 20461.54, "events": []}, {"date": "2026-06-01", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 16144.95, "outflow_proj": 259.3621111111112, "cash": 36347.13, "events": [{"type": "sched_inflow", "label": "Kinney Pools Inv#3049 (pays in 13d)", "amount": 10136.5}, {"type": "sched_inflow", "label": "Chemex Pools, Inc Inv#2978 (pays in 5d)", "amount": 6008.45}]}, {"date": "2026-06-02", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 6008.45, "outflow_proj": 259.3621111111112, "cash": 42096.22, "events": [{"type": "sched_inflow", "label": "Chemex Pools, Inc Inv#2977 (pays in 5d)", "amount": 6008.45}]}, {"date": "2026-06-03", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 41836.86, "events": []}, {"date": "2026-06-04", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 41577.5, "events": []}, {"date": "2026-06-05", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 41318.14, "events": []}, {"date": "2026-06-06", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 41058.78, "events": []}, {"date": "2026-06-07", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 40799.42, "events": []}, {"date": "2026-06-08", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 11916.9, "outflow_proj": 259.3621111111112, "cash": 52456.96, "events": [{"type": "sched_inflow", "label": "Westrock Pools Inv#3027 (pays in 13d)", "amount": 5908.45}, {"type": "sched_inflow", "label": "Chemex Pools, Inc Inv#2979 (pays in 5d)", "amount": 6008.45}]}, {"date": "2026-06-09", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 5062.3, "outflow_proj": 259.3621111111112, "cash": 57259.9, "events": [{"type": "sched_inflow", "label": "Northern Supply,Inc. Inv#3048 (pays in 15d)", "amount": 5062.3}]}, {"date": "2026-06-10", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 57000.54, "events": []}, {"date": "2026-06-11", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 56741.18, "events": []}, {"date": "2026-06-12", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 56481.82, "events": []}, {"date": "2026-06-13", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 54573.0, "outflow_proj": 259.3621111111112, "cash": 110795.46, "events": [{"type": "ar_inflow", "label": "A/R from Alpine Pools,Inc. Inv#2961", "amount": 5316.25}, {"type": "ar_inflow", "label": "A/R from Island Swimming Sales, Inc Inv#3019", "amount": 8410.5}, {"type": "ar_inflow", "label": "A/R from Glaser Ent. DBA East Coast Leisure Inv#2955", "amount": 5166.25}, {"type": "ar_inflow", "label": "A/R from Nancy Knickerbocker Inv#2948", "amount": 5366.25}, {"type": "ar_inflow", "label": "A/R from Northern Supply,Inc. Inv#3052", "amount": 5162.3}, {"type": "ar_inflow", "label": "A/R from Jamestown Zagers Pool & Spa Inv#2974", "amount": 5566.25}]}, {"date": "2026-06-14", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 110536.1, "events": []}, {"date": "2026-06-15", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 110276.74, "events": []}, {"date": "2026-06-16", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 110017.38, "events": []}, {"date": "2026-06-17", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 109758.02, "events": []}, {"date": "2026-06-18", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 109498.66, "events": []}, {"date": "2026-06-19", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 11727.120096111112, "cash": 97771.54, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Chemex Pools, Inc)", "amount": -4267.802035}, {"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Kinney Pools)", "amount": -7199.9559500000005}]}, {"date": "2026-06-20", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 77961.2, "outflow_proj": 259.3621111111112, "cash": 175473.38, "events": [{"type": "ar_inflow", "label": "A/R from Island Swimming Sales, Inc Inv#3045", "amount": 6964.65}, {"type": "ar_inflow", "label": "A/R from Big Blue Pools & Spas LLC. Inv#2995", "amount": 6008.45}, {"type": "ar_inflow", "label": "A/R from Chemex Pools, Inc Inv#2979", "amount": 6008.45}, {"type": "ar_inflow", "label": "A/R from Jamestown Zagers Pool & Spa Inv#2973", "amount": 5866.25}, {"type": "ar_inflow", "label": "A/R from Kinney Pools Inv#3046", "amount": 6422.4}, {"type": "ar_inflow", "label": "A/R from Island Swimming Sales, Inc Inv#3018", "amount": 8410.5}]}, {"date": "2026-06-21", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 175214.02, "events": []}, {"date": "2026-06-22", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 174954.66, "events": []}, {"date": "2026-06-23", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 10478.55, "outflow_proj": 259.3621111111112, "cash": 185173.85, "events": [{"type": "sched_inflow", "label": "Alpine Pools,Inc. Inv#2961 (pays in 22d)", "amount": 5316.25}, {"type": "sched_inflow", "label": "Northern Supply,Inc. Inv#3052 (pays in 15d)", "amount": 5162.3}]}, {"date": "2026-06-24", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 13576.75, "outflow_proj": 259.3621111111112, "cash": 198491.24, "events": [{"type": "sched_inflow", "label": "Island Swimming Sales, Inc Inv#3019 (pays in 22d)", "amount": 8410.5}, {"type": "sched_inflow", "label": "Glaser Ent. DBA East Coast Leisure Inv#2955 (pays in 17d)", "amount": 5166.25}]}, {"date": "2026-06-25", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 8051.885836111112, "cash": 190439.35, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Northern Supply,Inc.)", "amount": -3595.7516900000005}, {"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Westrock Pools)", "amount": -4196.772035}]}, {"date": "2026-06-26", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 4527.164146111111, "cash": 185912.19, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Chemex Pools, Inc)", "amount": -4267.802035}]}, {"date": "2026-06-27", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 11926.75, "outflow_proj": 259.3621111111112, "cash": 197579.58, "events": [{"type": "sched_inflow", "label": "Big Blue Pools & Spas LLC. Inv#2996 (pays in 13d)", "amount": 6008.45}, {"type": "sched_inflow", "label": "Montalbano's Pool & Spa Inv#2982 (pays in 12d)", "amount": 5918.3}]}, {"date": "2026-06-28", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 197320.22, "events": []}, {"date": "2026-06-29", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 64523.859999999986, "outflow_proj": 259.3621111111112, "cash": 261584.72, "events": [{"type": "ar_inflow", "label": "A/R from Eastgate Pools & Spas Inv#3043", "amount": 3598.56}, {"type": "ar_inflow", "label": "A/R from Chemex Pools, Inc Inv#3044", "amount": 5779.65}, {"type": "ar_inflow", "label": "A/R from Big Blue Pools & Spas LLC. Inv#2993", "amount": 5765.9}, {"type": "ar_inflow", "label": "A/R from Maltese Pools Inv#2985", "amount": 5416.9}, {"type": "ar_inflow", "label": "A/R from Big Blue Pools & Spas LLC. Inv#2994", "amount": 5765.9}, {"type": "ar_inflow", "label": "A/R from Joe Domiano DBA Pool Fection Inv#3051", "amount": 5815.9}]}, {"date": "2026-06-30", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 261325.36, "events": []}, {"date": "2026-07-01", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 8303.296521111111, "cash": 253022.06, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Alpine Pools,Inc.)", "amount": -3776.132375}, {"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Big Blue Pools & Spa)", "amount": -4267.802035}]}, {"date": "2026-07-02", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 6233.340261111111, "cash": 246788.72, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Island Swimming Sale)", "amount": -5973.97815}]}, {"date": "2026-07-03", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 5366.25, "outflow_proj": 4527.164146111111, "cash": 247627.81, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Chemex Pools, Inc)", "amount": -4267.802035}, {"type": "sched_inflow", "label": "Nancy Knickerbocker Inv#2948 (pays in 25d)", "amount": 5366.25}]}, {"date": "2026-07-04", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 247368.45, "events": []}, {"date": "2026-07-05", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 247109.09, "events": []}, {"date": "2026-07-06", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 246849.73, "events": []}, {"date": "2026-07-07", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 3928.949486111111, "cash": 242920.78, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Glaser Ent. DBA East)", "amount": -3669.587375}]}, {"date": "2026-07-08", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 13576.75, "outflow_proj": 4071.009486111111, "cash": 252426.52, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Nancy Knickerbocker)", "amount": -3811.647375}, {"type": "sched_inflow", "label": "Island Swimming Sales, Inc Inv#3020 (pays in 22d)", "amount": 8410.5}, {"type": "sched_inflow", "label": "Glaser Ent. DBA East Coast Leisure Inv#2956 (pays in 17d)", "amount": 5166.25}]}, {"date": "2026-07-09", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 3926.1438011111113, "cash": 248500.38, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Northern Supply,Inc.)", "amount": -3666.7816900000003}]}, {"date": "2026-07-10", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 248241.02, "events": []}, {"date": "2026-07-11", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 247981.66, "events": []}, {"date": "2026-07-12", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 5566.25, "outflow_proj": 259.3621111111112, "cash": 253288.55, "events": [{"type": "sched_inflow", "label": "Jamestown Zagers Pool & Spa Inv#2974 (pays in 28d)", "amount": 5566.25}]}, {"date": "2026-07-13", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 253029.19, "events": []}, {"date": "2026-07-14", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 1433.79, "outflow_proj": 4213.0694861111115, "cash": 250249.91, "events": [{"type": "ar_inflow", "label": "A/R from Pool Construction Consultants Inv#1839", "amount": 210.36}, {"type": "ar_inflow", "label": "A/R from Westrock Pools Inv#1830", "amount": 0.01}, {"type": "ar_inflow", "label": "A/R from Maltese Pools Inv#TC-24", "amount": 816.44}, {"type": "ar_inflow", "label": "A/R from Kinney Pools Inv#3001", "amount": 406.98}, {"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Jamestown Zagers Poo)", "amount": -3953.7073750000004}]}, {"date": "2026-07-15", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 8730.93263611111, "cash": 241518.98, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Big Blue Pools & Spa)", "amount": -4267.802035}, {"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Montalbano's Pool & )", "amount": -4203.76849}]}, {"date": "2026-07-16", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 6233.340261111111, "cash": 235285.64, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Island Swimming Sale)", "amount": -5973.97815}]}, {"date": "2026-07-17", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 235026.28, "events": []}, {"date": "2026-07-18", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 234766.92, "events": []}, {"date": "2026-07-19", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 234507.56, "events": []}, {"date": "2026-07-20", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 234248.2, "events": []}, {"date": "2026-07-21", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 3928.949486111111, "cash": 230319.25, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Glaser Ent. DBA East)", "amount": -3669.587375}]}, {"date": "2026-07-22", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 230059.89, "events": []}, {"date": "2026-07-23", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 229800.53, "events": []}, {"date": "2026-07-24", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 4527.164146111111, "cash": 225273.37, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Chemex Pools, Inc)", "amount": -4267.802035}]}, {"date": "2026-07-25", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 225014.01, "events": []}, {"date": "2026-07-26", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 224754.65, "events": []}, {"date": "2026-07-27", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 224495.29, "events": []}, {"date": "2026-07-28", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 224235.93, "events": []}, {"date": "2026-07-29", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 16821.0, "outflow_proj": 259.3621111111112, "cash": 240797.57, "events": [{"type": "ar_inflow", "label": "A/R from Island Swimming Sales, Inc Inv#3021", "amount": 8410.5}, {"type": "sched_inflow", "label": "Island Swimming Sales, Inc Inv#3021 (pays in 22d)", "amount": 8410.5}]}, {"date": "2026-07-30", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 240538.21, "events": []}, {"date": "2026-07-31", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 240278.85, "events": []}, {"date": "2026-08-01", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 240019.49, "events": []}, {"date": "2026-08-02", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 239760.13, "events": []}, {"date": "2026-08-03", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 239500.77, "events": []}, {"date": "2026-08-04", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 239241.41, "events": []}, {"date": "2026-08-05", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 5659.45, "outflow_proj": 259.3621111111112, "cash": 244641.5, "events": [{"type": "ar_inflow", "label": "A/R from Maltese Pools Inv#2986", "amount": 5659.45}]}, {"date": "2026-08-06", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 6233.340261111111, "cash": 238408.16, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Island Swimming Sale)", "amount": -5973.97815}]}, {"date": "2026-08-07", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 238148.8, "events": []}, {"date": "2026-08-08", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 237889.44, "events": []}, {"date": "2026-08-09", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 237630.08, "events": []}, {"date": "2026-08-10", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 237370.72, "events": []}, {"date": "2026-08-11", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 237111.36, "events": []}, {"date": "2026-08-12", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 236852.0, "events": []}, {"date": "2026-08-13", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 236592.64, "events": []}, {"date": "2026-08-14", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 236333.28, "events": []}, {"date": "2026-08-15", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 236073.92, "events": []}, {"date": "2026-08-16", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 235814.56, "events": []}, {"date": "2026-08-17", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 235555.2, "events": []}, {"date": "2026-08-18", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 235295.84, "events": []}, {"date": "2026-08-19", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 235036.48, "events": []}, {"date": "2026-08-20", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 234777.12, "events": []}, {"date": "2026-08-21", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 10732.5, "outflow_proj": 259.3621111111112, "cash": 245250.26, "events": [{"type": "ar_inflow", "label": "A/R from Nancy Knickerbocker Inv#2949", "amount": 5366.25}, {"type": "sched_inflow", "label": "Nancy Knickerbocker Inv#2949 (pays in 25d)", "amount": 5366.25}]}, {"date": "2026-08-22", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 244990.9, "events": []}, {"date": "2026-08-23", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 244731.54, "events": []}, {"date": "2026-08-24", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 244472.18, "events": []}, {"date": "2026-08-25", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 244212.82, "events": []}, {"date": "2026-08-26", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 4071.009486111111, "cash": 240141.81, "events": [{"type": "cogs_outflow", "label": "Pay Chemical Equipment Labs o (net-30 from Nancy Knickerbocker)", "amount": -3811.647375}]}, {"date": "2026-08-27", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 239882.45, "events": []}, {"date": "2026-08-28", "is_actual": false, "inflow_actual": 0, "outflow_actual": 0, "inflow_proj": 0, "outflow_proj": 259.3621111111112, "cash": 239623.09, "events": []}]};
+
+const fmt = {
+  money: (n) => n == null ? "—" : "$" + Math.round(n).toLocaleString("en-US"),
+  moneyK: (n) => {
+    if (n == null) return "—";
+    if (Math.abs(n) >= 1e6) return "$" + (n/1e6).toFixed(2) + "M";
+    if (Math.abs(n) >= 1e3) return "$" + (n/1e3).toFixed(1) + "K";
+    return "$" + Math.round(n);
+  },
+  date: (iso) => { if (!iso) return "—"; const d = new Date(iso); return (d.getUTCMonth()+1) + "/" + d.getUTCDate(); }
+};
+
+Chart.defaults.color = "#9CA3AF";
+Chart.defaults.borderColor = "#1A1A26";
+Chart.defaults.font.family = '-apple-system, "Segoe UI", Inter, sans-serif';
+
+// KPIs
+document.getElementById("k-now").textContent = fmt.moneyK(DATA.cash_now);
+function pillSub(now, then) {
+  const delta = then - now;
+  const arrow = delta >= 0 ? "▲" : "▼";
+  const color = delta >= 0 ? "#10B981" : "#EF4444";
+  return `<span style="color:${color}">${arrow} ${fmt.moneyK(Math.abs(delta))}</span> vs today`;
+}
+document.getElementById("k-30").textContent = fmt.moneyK(DATA.projection.cash_30d);
+document.getElementById("k-30-sub").innerHTML = pillSub(DATA.cash_now, DATA.projection.cash_30d);
+document.getElementById("k-60").textContent = fmt.moneyK(DATA.projection.cash_60d);
+document.getElementById("k-60-sub").innerHTML = pillSub(DATA.cash_now, DATA.projection.cash_60d);
+document.getElementById("k-90").textContent = fmt.moneyK(DATA.projection.cash_90d);
+document.getElementById("k-90-sub").innerHTML = pillSub(DATA.cash_now, DATA.projection.cash_90d);
+document.getElementById("k-min").textContent = fmt.moneyK(DATA.projection.min_cash);
+const minD = new Date(DATA.projection.min_date);
+document.getElementById("k-min-sub").textContent = `on ${(minD.getUTCMonth()+1)}/${minD.getUTCDate()} · trough`;
+
+// Risk note — uses EXACT data
+const risk = document.getElementById("risk-note");
+risk.style.display = "block";
+if (DATA.projection.min_cash < 0) {
+  risk.className = "note warn";
+  risk.style.borderLeftColor = "#EF4444";
+  risk.innerHTML = `<strong style="color:#EF4444">⚠️ Cash crunch projected:</strong> minimum cash dips to <strong>${fmt.moneyK(DATA.projection.min_cash)}</strong> on ${fmt.date(DATA.projection.min_date)} — that's a <strong>${fmt.moneyK(Math.abs(DATA.projection.min_cash))} shortfall</strong>. COGS payments for the late-May / early-June delivery wave land before customer A/R catches up. Actions: (1) accelerate collection on past-due A/R, (2) negotiate supplier payment timing on the largest scheduled deliveries, (3) line up a credit facility for the gap. Position recovers to ${fmt.moneyK(DATA.projection.cash_60d)} by +60d.`;
+} else if (DATA.projection.min_cash < 5000) {
+  risk.className = "note warn";
+  risk.innerHTML = `<strong>Cash risk:</strong> projected to dip to ${fmt.moneyK(DATA.projection.min_cash)} on ${fmt.date(DATA.projection.min_date)}. Tight but workable — watch closely.`;
+} else {
+  risk.className = "note good";
+  risk.innerHTML = `<strong>Cash position is healthy.</strong> Minimum projected cash is ${fmt.moneyK(DATA.projection.min_cash)} on ${fmt.date(DATA.projection.min_date)}.`;
+}
+
+// Chart with actual vs projected segmentation
+const ctx = document.getElementById("cashChart").getContext("2d");
+const grad = ctx.createLinearGradient(0,0,0,320);
+grad.addColorStop(0, "rgba(0,180,255,0.4)");
+grad.addColorStop(1, "rgba(0,180,255,0)");
+const labels = DATA.daily.map(d => fmt.date(d.date));
+const cashActual = DATA.daily.map(d => d.is_actual ? d.cash : null);
+const cashProj = DATA.daily.map(d => !d.is_actual ? d.cash : (d.date === DATA.snapshot ? d.cash : null));
+
+new Chart(ctx, {
+  type: "line",
+  data: {
+    labels: labels,
+    datasets: [
+      { label: "Actual cash (QB)", data: cashActual, borderColor: "#10B981", backgroundColor: "rgba(16,185,129,0.15)", fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 },
+      { label: "Projected cash", data: cashProj, borderColor: "#00B4FF", backgroundColor: grad, fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2, borderDash: [4,4] },
+      { label: "$0 line", data: labels.map(() => 0), borderColor: "#EF4444", borderDash: [2,4], borderWidth: 1, pointRadius: 0, fill: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: true, position: "top", align: "end", labels: { boxWidth: 10, font: { size: 11 } } },
+      tooltip: {
+        backgroundColor: "#0A0A12", borderColor: "#1F1F2E", borderWidth: 1,
+        callbacks: {
+          label: (c) => c.dataset.label + ": " + fmt.money(c.parsed.y),
+          afterBody: (items) => {
+            const idx = items[0].dataIndex;
+            const d = DATA.daily[idx];
+            if (d && d.events && d.events.length > 0) {
+              return ["", "EVENTS:"].concat(d.events.slice(0,4).map(e => `  · ${e.label}: ${fmt.money(e.amount)}`));
+            }
+            return [];
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 14 } },
+      y: { grid: { color: "#13131C" }, ticks: { font: { size: 10 }, callback: (v) => "$" + (v/1000).toFixed(0) + "K" } }
+    }
+  }
+});
+
+// Inflows table (new schema)
+document.getElementById("inflows-tbl").innerHTML = `
+  <thead><tr><th>Period</th><th class="r">Expected Inflow</th><th>Composition</th></tr></thead>
+  <tbody>
+    <tr class="in"><td class="label">Days 0–30</td><td class="r">${fmt.money(DATA.inflows.p30)}</td><td>A/R collections + scheduled invoice collections (30d after delivery)</td></tr>
+    <tr class="in"><td class="label">Days 31–60</td><td class="r">${fmt.money(DATA.inflows.p60)}</td><td>Peak A/R turnover + heavy June/July delivery payments</td></tr>
+    <tr class="in"><td class="label">Days 61–90</td><td class="r">${fmt.money(DATA.inflows.p90)}</td><td>Tail of mid-summer scheduled deliveries</td></tr>
+    <tr class="total"><td class="label"><strong>90-day total</strong></td><td class="r"><strong>${fmt.money(DATA.inflows.total)}</strong></td><td>Sourced from QB scheduled invoices + open A/R (real $ amounts, no estimates)</td></tr>
+  </tbody>`;
+
+// Outflows table (new schema)
+document.getElementById("outflows-tbl").innerHTML = `
+  <thead><tr><th>Period</th><th class="r">Expected Outflow</th><th>Composition</th></tr></thead>
+  <tbody>
+    <tr class="out"><td class="label">Days 0–30</td><td class="r">${fmt.money(DATA.outflows.p30)}</td><td>Heavy COGS for late May / early June delivery wave</td></tr>
+    <tr class="out"><td class="label">Days 31–60</td><td class="r">${fmt.money(DATA.outflows.p60)}</td><td>Diminishing supplier payments + recurring opex</td></tr>
+    <tr class="out"><td class="label">Days 61–90</td><td class="r">${fmt.money(DATA.outflows.p90)}</td><td>Mostly opex; few scheduled supplier bills this far out</td></tr>
+    <tr class="total"><td class="label"><strong>90-day total</strong></td><td class="r"><strong>${fmt.money(DATA.outflows.total)}</strong></td><td>COGS = scheduled revenue × per-supplier ratio; OpEx = actual trailing average</td></tr>
+  </tbody>`;
+
+// Assumptions panel — exact methodology
+const supplierRatiosHtml = Object.entries(DATA.supplier_ratios)
+  .map(([v, r]) => `<div class="row-l"><div class="l">${v.split(",")[0]}</div><div class="v">${(r*100).toFixed(1)}%</div></div>`)
+  .join("");
+
+document.getElementById("assumptions").innerHTML = `
+  <div class="row-l"><div class="l">As of</div><div class="v">${DATA.today}</div></div>
+  <div class="row-l"><div class="l">Starting cash</div><div class="v">${fmt.money(DATA.cash_now)}</div></div>
+
+  <div class="row-l section"><div class="l">COGS — Per Supplier (Last 12mo QB)</div><div class="v"></div></div>
+  ${supplierRatiosHtml}
+
+  <div class="row-l section"><div class="l">12-Month Aggregate</div><div class="v"></div></div>
+  <div class="row-l"><div class="l">Customer revenue</div><div class="v">${fmt.moneyK(DATA.rev_12mo)}</div></div>
+  <div class="row-l"><div class="l">Product supplier spend</div><div class="v">${fmt.moneyK(DATA.supp_12mo)}</div></div>
+
+  <div class="row-l section"><div class="l">Cash Flow Mechanics</div><div class="v"></div></div>
+  <div class="row-l"><div class="l">Supplier payment</div><div class="v">~10d before delivery</div></div>
+  <div class="row-l"><div class="l">Customer payment</div><div class="v">~30d after invoice</div></div>
+  <div class="row-l"><div class="l">A/R aging assumption</div><div class="v">By bucket: CURRENT +30d, 1-30 +30d, 31-60 +45d, 61-90 +60d, 91+ +90d</div></div>
+  <div class="row-l"><div class="l">Daily opex (avg, last 90d actual)</div><div class="v">${fmt.money(DATA.daily_opex_actual)}/day</div></div>
+
+  <div style="margin-top:12px;padding-top:12px;border-top:1px solid #1A1A26;font-size:11px;color:#6B7280;font-style:italic;line-height:1.5">
+    ${DATA.cogs_method}
+  </div>
+`;
+
+</script>
+</body>
+</html>

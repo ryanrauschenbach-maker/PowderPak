@@ -1,0 +1,25 @@
+{
+  "name": "powderpak-ops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Powderpak Operations Command Center — 8-dashboard hosted version",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "refresh-qb": "node scripts/refresh-qb.mjs"
+  },
+  "dependencies": {
+    "googleapis": "^144.0.0",
+    "next": "^14.2.20",
+    "next-auth": "^4.24.11",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

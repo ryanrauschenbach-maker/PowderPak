@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — Global Shipment Visibility</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+
+/* HEADER */
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; gap: 20px; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 10px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.nav { display: flex; gap: 4px; }
+.nav-btn { font-size: 11px; padding: 7px 14px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+.status { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; }
+.live-dot { width: 7px; height: 7px; background: #10B981; border-radius: 50%; box-shadow: 0 0 8px #10B981; animation: pulseDot 2s infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* KPI strip */
+.kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.kpi { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 14px 18px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, currentColor, transparent); opacity: 0.4; }
+.kpi.intransit { color: #00B4FF; }
+.kpi.inbound { color: #A78BFA; }
+.kpi.delivered { color: #10B981; }
+.kpi.value { color: #F59E0B; }
+.kpi.delays { color: #EF4444; }
+.kpi .label { font-size: 10px; color: #6B7280; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 6px; }
+.kpi .val { font-size: 26px; font-weight: 700; color: #FFF; line-height: 1; }
+.kpi .sub { font-size: 11px; color: #9CA3AF; margin-top: 4px; }
+
+/* Layout */
+.layout { display: grid; grid-template-columns: 1fr 380px; gap: 12px; }
+.panel { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; }
+.panel-title { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1A1A26; }
+.panel-body { padding: 14px 18px; }
+
+/* MAP STYLES */
+.map-wrap { position: relative; }
+.map-section { padding: 0; }
+.map-tabs { display: flex; gap: 0; padding: 6px 14px 0; border-bottom: 1px solid #1A1A26; }
+.map-tab { font-size: 11px; padding: 8px 16px; color: #6B7280; cursor: pointer; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.map-tab.active { color: #00B4FF; border-bottom-color: #00B4FF; }
+.map-tab:hover:not(.active) { color: #E5E7EB; }
+
+.world-svg, .regional-svg { width: 100%; display: block; background:
+  radial-gradient(circle at 30% 40%, rgba(0,180,255,0.04), transparent 50%),
+  #050509;
+}
+
+/* Map drawing styles */
+.continent { fill: #0E1420; stroke: #1F2940; stroke-width: 0.5; }
+.grid-line { stroke: #0E1420; stroke-width: 0.5; fill: none; }
+.lane { stroke-dasharray: 6 6; stroke-linecap: round; opacity: 0.6; fill: none; }
+.lane.domestic { stroke: #00B4FF; stroke-width: 1.5; }
+.lane.intl { stroke: #A78BFA; stroke-width: 1.5; }
+.lane.active { stroke-dashoffset: 0; animation: flow 8s linear infinite; opacity: 1; }
+@keyframes flow { to { stroke-dashoffset: -200; } }
+
+.city-dot { fill: #00B4FF; stroke: #FFF; stroke-width: 1; cursor: pointer; }
+.city-dot.supplier { fill: #A78BFA; }
+.city-dot.hq { fill: #F59E0B; }
+.city-dot.active { animation: cityPulse 1.8s ease-in-out infinite; }
+@keyframes cityPulse {
+  0%, 100% { r: 5; opacity: 1; }
+  50% { r: 7; opacity: 0.7; }
+}
+.city-halo { fill: none; stroke-width: 1; opacity: 0; pointer-events: none; }
+.city-halo.active { opacity: 0.5; animation: haloPulse 2s ease-out infinite; }
+@keyframes haloPulse {
+  0% { r: 4; opacity: 0.7; }
+  100% { r: 22; opacity: 0; }
+}
+.city-label { fill: #9CA3AF; font-size: 9px; font-family: -apple-system, "Segoe UI", Inter, sans-serif; font-weight: 600; letter-spacing: 0.05em; pointer-events: none; }
+.city-label.major { fill: #FFF; font-size: 10px; }
+
+.vessel { fill: #00B4FF; stroke: #FFF; stroke-width: 0.5; opacity: 0.95; }
+.vessel-icon { font-size: 14px; }
+.truck-icon { font-size: 12px; }
+
+.tooltip { position: absolute; background: #0A0A12; border: 1px solid #00B4FF; border-radius: 6px; padding: 10px 14px; font-size: 11px; color: #FFF; pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 10; min-width: 160px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+.tooltip.visible { opacity: 1; }
+.tooltip .t-title { font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #00B4FF; letter-spacing: 0.05em; }
+.tooltip .t-row { color: #9CA3AF; line-height: 1.4; }
+.tooltip .t-row strong { color: #FFF; }
+
+/* SHIPMENT LIST */
+.ship-list { display: flex; flex-direction: column; gap: 6px; max-height: 700px; overflow-y: auto; padding-right: 4px; }
+.ship-list::-webkit-scrollbar { width: 4px; }
+.ship-list::-webkit-scrollbar-thumb { background: #1F1F2E; border-radius: 2px; }
+.ship-card { padding: 10px 12px; background: #0A0A12; border-radius: 6px; border-left: 3px solid #00B4FF; cursor: pointer; transition: all 0.15s; }
+.ship-card:hover { background: #11111B; }
+.ship-card.selected { background: rgba(0,180,255,0.08); border-left-color: #00B4FF; box-shadow: 0 0 0 1px rgba(0,180,255,0.3); }
+.ship-card.intl { border-left-color: #A78BFA; }
+.ship-card.delivered { border-left-color: #10B981; opacity: 0.65; }
+.ship-card .sc-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ship-card .sc-id { font-size: 11px; color: #FFF; font-weight: 700; letter-spacing: 0.05em; }
+.ship-card .sc-status { font-size: 9px; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; }
+.ship-card.intl .sc-status { background: rgba(167,139,250,0.15); color: #A78BFA; }
+.ship-card .sc-route { font-size: 11px; color: #9CA3AF; margin-bottom: 4px; }
+.ship-card .sc-route .arrow { color: #00B4FF; margin: 0 6px; }
+.ship-card .sc-meta { font-size: 10px; color: #6B7280; letter-spacing: 0.05em; display: flex; justify-content: space-between; }
+.status-pending { background: rgba(245,158,11,0.15); color: #F59E0B; }
+.status-transit { background: rgba(0,180,255,0.15); color: #00B4FF; }
+.status-delivered { background: rgba(16,185,129,0.15); color: #10B981; }
+
+/* Selected shipment details */
+.ship-detail { padding: 14px 18px; border-top: 1px solid #1A1A26; }
+.sd-empty { padding: 30px 18px; text-align: center; color: #6B7280; font-size: 12px; font-style: italic; }
+.sd-row { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 6px 0; font-size: 12px; border-bottom: 1px solid #13131C; }
+.sd-row .l { color: #6B7280; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; padding-top: 2px; }
+.sd-row .v { color: #FFF; }
+.sd-actions { margin-top: 12px; }
+.sd-action-btn { display: inline-block; font-size: 11px; padding: 6px 12px; background: #0A0A12; border: 1px solid #1F1F2E; color: #00B4FF; border-radius: 4px; text-decoration: none; letter-spacing: 0.05em; transition: all 0.15s; }
+.sd-action-btn:hover { border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+
+/* Legend */
+.legend { display: flex; gap: 14px; padding: 10px 18px; background: #0A0A12; font-size: 11px; color: #9CA3AF; border-top: 1px solid #1A1A26; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-line { width: 16px; height: 2px; border-radius: 1px; }
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> SHIPMENT MAP</div>
+    <div class="tag">Global Visibility</div>
+  </div>
+  <div class="nav">
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-command-center');return false;">⟵ Command Center</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-intelligence');return false;">Order Intelligence</a>
+    <span class="nav-btn active">Shipment Map</span>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customer Detail ⟶</a>
+  </div>
+  <div class="status"><span class="live-dot"></span>LIVE</div>
+</div>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi intransit">
+    <div class="label">In-Transit Truckloads</div>
+    <div class="val" id="k-transit">—</div>
+    <div class="sub" id="k-transit-sub">Domestic deliveries</div>
+  </div>
+  <div class="kpi inbound">
+    <div class="label">Inbound Containers</div>
+    <div class="val" id="k-inbound">—</div>
+    <div class="sub" id="k-inbound-sub">From Asia suppliers</div>
+  </div>
+  <div class="kpi delivered">
+    <div class="label">Delivered This Week</div>
+    <div class="val" id="k-delivered">—</div>
+    <div class="sub" id="k-delivered-sub">ChemLabs dispatches</div>
+  </div>
+  <div class="kpi value">
+    <div class="label">Cargo Value in Motion</div>
+    <div class="val" id="k-value">—</div>
+    <div class="sub">Est. invoice value</div>
+  </div>
+  <div class="kpi delays">
+    <div class="label">Stuck > 5 Days</div>
+    <div class="val" id="k-delays">—</div>
+    <div class="sub">Need attention</div>
+  </div>
+</div>
+
+<!-- MAIN: Map + Shipment List -->
+<div class="layout">
+  <div class="panel map-section map-wrap">
+    <div class="map-tabs">
+      <div class="map-tab active" data-view="regional">Regional · US East Coast</div>
+      <div class="map-tab" data-view="global">Global · Pacific Transit</div>
+    </div>
+    <div id="map-container"></div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>Powderpak HQ</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#A78BFA"></span>Supplier</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#00B4FF"></span>Customer</span>
+      <span class="legend-item"><span class="legend-line" style="background:#00B4FF"></span>Active route</span>
+      <span class="legend-item"><span class="legend-line" style="background:#1F2940"></span>Standby</span>
+      <span class="legend-item" style="margin-left:auto;color:#6B7280">Locations geocoded from email signatures; vessel positions estimated from order ETAs.</span>
+    </div>
+    <div class="tooltip" id="tip"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span>Active Shipments <span class="live-dot" style="margin-left:8px"></span></span>
+      <span id="ship-count" style="color:#9CA3AF;font-size:11px">—</span>
+    </div>
+    <div class="ship-list" id="ship-list"><div class="sd-empty">Loading…</div></div>
+    <div class="ship-detail" id="ship-detail">
+      <div class="sd-empty">Select a shipment to inspect its full record.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// LOCATION DATABASE — Powderpak customer/supplier coordinates
+// ============================================================================
+// Pulled from email signatures observed in chempack2@gmail.com (May 2026).
+// Coordinates are city-level for visualization.
+const LOCATIONS = {
+  // HQ
+  "Powderpak HQ":        { city: "Sparta, NJ",       lat: 41.034, lon: -74.638, type: "hq" },
+  // Suppliers
+  "Chemical Equipment Labs": { city: "Bear, DE",      lat: 39.609, lon: -75.706, type: "supplier" },
+  "Buckmans Inc":        { city: "Pottstown, PA",     lat: 40.245, lon: -75.649, type: "supplier" },
+  "Hot Chemicals":       { city: "Qingdao, China",    lat: 36.067, lon: 120.382, type: "supplier" },
+  // US East Coast customers
+  "Westrock Pools":      { city: "Nanuet, NY",        lat: 41.087, lon: -74.014, type: "customer" },
+  "Kinney Pools":        { city: "Howell, NJ",        lat: 40.179, lon: -74.193, type: "customer" },
+  "Maltese Pools":       { city: "Howell, NJ",        lat: 40.180, lon: -74.200, type: "customer" },
+  "Northern Supply":     { city: "Albany, NY",        lat: 42.652, lon: -73.756, type: "customer" },
+  "Concord Pools":       { city: "Latham, NY",        lat: 42.751, lon: -73.756, type: "customer" },
+  "Chemex Pools":        { city: "Patchogue, NY",     lat: 40.766, lon: -73.015, type: "customer" },
+  "Big Blue Pools":      { city: "Babylon, NY",       lat: 40.696, lon: -73.323, type: "customer" },
+  "Pool Fection":        { city: "Brentwood, NY",     lat: 40.785, lon: -73.246, type: "customer" },
+  "Island Swimming":     { city: "Centereach, NY",    lat: 40.870, lon: -73.083, type: "customer" },
+  "Island Recreational": { city: "Centereach, NY",    lat: 40.870, lon: -73.083, type: "customer" },
+  "Glaser East Coast":   { city: "Egg Harbor, NJ",    lat: 39.378, lon: -74.609, type: "customer" },
+  "The Pool Place":      { city: "Manahawkin, NJ",    lat: 39.692, lon: -74.260, type: "customer" },
+  "Accu Care Supply":    { city: "Long Island, NY",   lat: 40.789, lon: -73.135, type: "customer" },
+  "Mid-Atlantic Asphalt":{ city: "Capitol Heights, MD", lat: 38.880, lon: -76.910, type: "customer" },
+  "Domiano Pools":       { city: "Wayne, NJ",         lat: 40.925, lon: -74.276, type: "customer" },
+  "Jamestown Zagers":    { city: "Jamestown, NY",     lat: 42.097, lon: -79.235, type: "customer" }
+};
+
+// Regional projection (US East Coast)
+// lat range 38-43, lon range -80 to -73
+const REGIONAL_W = 920, REGIONAL_H = 560;
+const REG_LON_MIN = -80.5, REG_LON_MAX = -72.5;
+const REG_LAT_MIN = 38.5, REG_LAT_MAX = 43.5;
+function regProj(lat, lon) {
+  const x = (lon - REG_LON_MIN) / (REG_LON_MAX - REG_LON_MIN) * REGIONAL_W;
+  const y = (REG_LAT_MAX - lat) / (REG_LAT_MAX - REG_LAT_MIN) * REGIONAL_H;
+  return { x, y };
+}
+
+// Global projection (Pacific-centered, China to US East)
+const GLOBAL_W = 920, GLOBAL_H = 560;
+const GLB_LON_MIN = 100, GLB_LON_MAX = 360-65;  // 100E to -65W (=295E)
+const GLB_LAT_MIN = -10, GLB_LAT_MAX = 60;
+function glbProj(lat, lon) {
+  // Normalize: convert west longitudes (-180 to 0) into 180-360
+  let lonN = lon < 0 ? lon + 360 : lon;
+  const x = (lonN - GLB_LON_MIN) / (GLB_LON_MAX - GLB_LON_MIN) * GLOBAL_W;
+  const y = (GLB_LAT_MAX - lat) / (GLB_LAT_MAX - GLB_LAT_MIN) * GLOBAL_H;
+  return { x, y };
+}
+
+// ============================================================================
+// SIMPLIFIED CONTINENT SVG PATHS (hand-drawn, stylized for command-center look)
+// ============================================================================
+const REGIONAL_CONTINENT = `
+  <!-- US East Coast simplified — shows coastline, state outlines abstracted -->
+  <path class="continent" d="
+    M 0,250 Q 60,240 120,260 L 180,280 Q 230,260 280,240 L 340,210 Q 400,200 440,180
+    Q 480,160 520,150 L 580,140 Q 640,130 680,140 L 720,150 Q 760,160 800,170
+    L 850,180 Q 880,200 900,230 L 920,260 L 920,560 L 0,560 Z"/>
+  <!-- Lakes/coast detail (Long Island) -->
+  <path class="continent" fill="#0A1018" stroke="#1A2230" d="
+    M 620,340 Q 680,335 740,345 L 800,350 L 800,360 L 740,360 Q 680,358 620,355 Z"/>
+  <!-- Coastline tick marks -->
+  <path d="M 0,400 L 50,395 L 100,400 L 150,390 L 200,400" stroke="#1F2940" stroke-width="0.5" fill="none"/>
+`;
+
+const GLOBAL_CONTINENT = `
+  <!-- Asia (China region, left side) -->
+  <path class="continent" d="
+    M 30,140 Q 80,120 130,140 L 180,150 Q 220,140 260,150 L 290,180
+    Q 280,220 260,260 L 240,290 Q 220,320 180,330 L 130,340 Q 80,330 30,320 Z"/>
+  <!-- Japan/Korea peninsula hint -->
+  <path class="continent" d="M 270,200 Q 285,210 290,230 L 285,260 Q 275,275 265,265 Z"/>
+  <!-- Pacific islands hint -->
+  <ellipse class="continent" cx="500" cy="400" rx="20" ry="8" opacity="0.5"/>
+  <ellipse class="continent" cx="540" cy="450" rx="15" ry="6" opacity="0.5"/>
+  <!-- Hawaii hint -->
+  <ellipse class="continent" cx="620" cy="320" rx="10" ry="4"/>
+  <!-- North America (US East Coast, right side) -->
+  <path class="continent" d="
+    M 750,80 Q 800,70 850,90 L 880,120 Q 900,160 910,200 L 905,260
+    Q 895,290 870,310 L 840,330 Q 820,350 810,380 L 805,420 Q 795,440 790,460
+    L 920,460 L 920,560 L 700,560 L 700,300 Q 710,260 730,220 L 740,160 Q 745,120 750,80 Z"/>
+  <!-- Florida hint -->
+  <path class="continent" d="M 820,450 Q 830,470 825,490 L 820,510 Q 815,515 810,510 L 815,490 Z"/>
+  <!-- Caribbean dots -->
+  <ellipse class="continent" cx="780" cy="500" rx="8" ry="3"/>
+  <ellipse class="continent" cx="800" cy="510" rx="6" ry="2"/>
+`;
+
+// ============================================================================
+// RENDER MAPS
+// ============================================================================
+let currentView = "regional";
+let SHIPMENTS = [];  // populated from QB seed + Gmail
+let SELECTED_SHIP = null;
+
+function renderMap() {
+  const c = document.getElementById("map-container");
+  if (currentView === "regional") c.innerHTML = renderRegional();
+  else c.innerHTML = renderGlobal();
+  wireMapEvents();
+}
+
+function renderRegional() {
+  // Draw grid lines
+  let grid = "";
+  for (let lon = -80; lon <= -72; lon++) {
+    const x = regProj(40, lon).x;
+    grid += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${REGIONAL_H}"/>`;
+  }
+  for (let lat = 38; lat <= 44; lat++) {
+    const y = regProj(lat, -76).y;
+    grid += `<line class="grid-line" x1="0" y1="${y}" x2="${REGIONAL_W}" y2="${y}"/>`;
+  }
+
+  // Draw shipping lanes (active routes)
+  let lanes = "";
+  const activeLanes = SHIPMENTS.filter(s => s.region === "domestic" && s.status === "in_transit");
+  activeLanes.forEach(s => {
+    const origin = LOCATIONS[s.origin];
+    const dest = LOCATIONS[s.destination];
+    if (!origin || !dest) return;
+    const a = regProj(origin.lat, origin.lon);
+    const b = regProj(dest.lat, dest.lon);
+    // Curve via control point above midpoint
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2 - Math.abs(a.x - b.x) * 0.15;
+    lanes += `<path class="lane domestic active" d="M ${a.x},${a.y} Q ${cx},${cy} ${b.x},${b.y}"/>`;
+  });
+  // Inactive: dim routes between known suppliers and all customers
+  Object.entries(LOCATIONS).forEach(([name, loc]) => {
+    if (loc.type !== "customer") return;
+    const supplier = LOCATIONS["Chemical Equipment Labs"];
+    const a = regProj(supplier.lat, supplier.lon);
+    const b = regProj(loc.lat, loc.lon);
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2 - Math.abs(a.x - b.x) * 0.1;
+    const isActive = activeLanes.some(s => s.destination === name);
+    if (!isActive) {
+      lanes += `<path class="lane domestic" d="M ${a.x},${a.y} Q ${cx},${cy} ${b.x},${b.y}" opacity="0.12"/>`;
+    }
+  });
+
+  // Draw cities
+  let cities = "";
+  Object.entries(LOCATIONS).forEach(([name, loc]) => {
+    if (loc.lon < REG_LON_MIN || loc.lon > REG_LON_MAX) return;
+    if (loc.lat < REG_LAT_MIN || loc.lat > REG_LAT_MAX) return;
+    const p = regProj(loc.lat, loc.lon);
+    const isActive = activeLanes.some(s => s.destination === name || s.origin === name);
+    const cls = `city-dot ${loc.type === "hq" ? "hq" : loc.type === "supplier" ? "supplier" : ""} ${isActive ? "active" : ""}`;
+    const r = loc.type === "hq" ? 7 : loc.type === "supplier" ? 6 : 4;
+    const labelCls = (loc.type === "hq" || loc.type === "supplier") ? "city-label major" : "city-label";
+    cities += `
+      <g class="city-group" data-name="${name}" data-city="${loc.city}" data-type="${loc.type}">
+        ${isActive ? `<circle class="city-halo active" cx="${p.x}" cy="${p.y}" stroke="#00B4FF"/>` : ""}
+        <circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${r}"/>
+        <text class="${labelCls}" x="${p.x + 8}" y="${p.y + 3}">${name}</text>
+      </g>`;
+  });
+
+  // Truck icons on active lanes (animated via JS, simplified as static now at midpoint)
+  let vessels = "";
+  activeLanes.forEach((s, i) => {
+    const origin = LOCATIONS[s.origin];
+    const dest = LOCATIONS[s.destination];
+    if (!origin || !dest) return;
+    const a = regProj(origin.lat, origin.lon);
+    const b = regProj(dest.lat, dest.lon);
+    const t = s.progress ?? 0.5;
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2 - Math.abs(a.x - b.x) * 0.15;
+    // Quadratic bezier point at t
+    const px = (1-t)*(1-t)*a.x + 2*(1-t)*t*cx + t*t*b.x;
+    const py = (1-t)*(1-t)*a.y + 2*(1-t)*t*cy + t*t*b.y;
+    vessels += `
+      <g class="vessel-group" data-ship="${s.id}" style="cursor:pointer">
+        <circle cx="${px}" cy="${py}" r="12" fill="rgba(0,180,255,0.15)" stroke="#00B4FF" stroke-width="1"/>
+        <text class="truck-icon" x="${px}" y="${py + 4}" text-anchor="middle" font-size="13">🚛</text>
+      </g>`;
+  });
+
+  return `
+    <svg class="regional-svg" viewBox="0 0 ${REGIONAL_W} ${REGIONAL_H}" preserveAspectRatio="xMidYMid meet">
+      ${grid}
+      ${REGIONAL_CONTINENT}
+      ${lanes}
+      ${cities}
+      ${vessels}
+    </svg>`;
+}
+
+function renderGlobal() {
+  // Draw lat/lon graticule
+  let grid = "";
+  for (let lon = 100; lon <= 300; lon += 30) {
+    const x = glbProj(20, lon > 180 ? lon - 360 : lon).x;
+    grid += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${GLOBAL_H}" opacity="0.3"/>`;
+  }
+  for (let lat = -10; lat <= 60; lat += 15) {
+    const y = glbProj(lat, 180).y;
+    grid += `<line class="grid-line" x1="0" y1="${y}" x2="${GLOBAL_W}" y2="${y}" opacity="0.3"/>`;
+  }
+
+  // Trans-Pacific shipping lane(s) — Qingdao to US East Coast (via west coast + rail, or via Panama)
+  const qd = LOCATIONS["Hot Chemicals"];
+  const ny = LOCATIONS["Powderpak HQ"];
+  const a = glbProj(qd.lat, qd.lon);
+  const b = glbProj(ny.lat, ny.lon);
+  // Great-circle approximation: curve north across Pacific
+  const cx = (a.x + b.x) / 2;
+  const cy = Math.min(a.y, b.y) - 100;
+
+  // Active intl shipments
+  const intlActive = SHIPMENTS.filter(s => s.region === "intl" && s.status === "in_transit");
+  let lanes = "";
+  if (intlActive.length > 0) {
+    lanes += `<path class="lane intl active" d="M ${a.x},${a.y} Q ${cx},${cy} ${b.x},${b.y}"/>`;
+  } else {
+    lanes += `<path class="lane intl" d="M ${a.x},${a.y} Q ${cx},${cy} ${b.x},${b.y}" opacity="0.2"/>`;
+  }
+
+  // Cities (just majors on global view)
+  const cityList = [
+    ["Hot Chemicals", qd, "supplier", true],
+    ["Powderpak HQ", ny, "hq", true],
+    ["US East Coast Dealers", { lat: 40.7, lon: -74.5 }, "cluster", false]
+  ];
+  let cities = "";
+  cityList.forEach(([name, loc, type]) => {
+    const p = glbProj(loc.lat, loc.lon);
+    const r = type === "cluster" ? 14 : (type === "hq" ? 8 : 7);
+    const fill = type === "supplier" ? "#A78BFA" : type === "hq" ? "#F59E0B" : "#00B4FF";
+    cities += `
+      <g class="city-group" data-name="${name}" data-city="${loc.city || name}" data-type="${type}">
+        <circle class="city-halo active" cx="${p.x}" cy="${p.y}" stroke="${fill}"/>
+        <circle class="city-dot ${type === 'cluster' ? '' : 'active'}" cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}"/>
+        <text class="city-label major" x="${p.x + 12}" y="${p.y + 4}">${name}</text>
+      </g>`;
+  });
+
+  // Vessel icons along intl lane
+  let vessels = "";
+  intlActive.forEach((s, i) => {
+    const t = s.progress ?? 0.5;
+    const px = (1-t)*(1-t)*a.x + 2*(1-t)*t*cx + t*t*b.x;
+    const py = (1-t)*(1-t)*a.y + 2*(1-t)*t*cy + t*t*b.y;
+    vessels += `
+      <g class="vessel-group" data-ship="${s.id}" style="cursor:pointer">
+        <circle cx="${px}" cy="${py}" r="14" fill="rgba(167,139,250,0.15)" stroke="#A78BFA" stroke-width="1"/>
+        <text class="vessel-icon" x="${px}" y="${py + 5}" text-anchor="middle" font-size="16">🚢</text>
+      </g>`;
+  });
+
+  // Add "Pacific Ocean" label
+  const lblP = glbProj(20, -160);
+  // Add Asia/NA region labels
+  const lblA = glbProj(45, 110);
+  const lblNA = glbProj(48, -95);
+
+  return `
+    <svg class="world-svg" viewBox="0 0 ${GLOBAL_W} ${GLOBAL_H}" preserveAspectRatio="xMidYMid meet">
+      ${grid}
+      ${GLOBAL_CONTINENT}
+      <text x="${lblA.x}" y="${lblA.y}" fill="#3F4A60" font-size="14" font-weight="600" letter-spacing="0.3em">ASIA</text>
+      <text x="${lblNA.x}" y="${lblNA.y}" fill="#3F4A60" font-size="14" font-weight="600" letter-spacing="0.3em">N. AMERICA</text>
+      <text x="${lblP.x}" y="${lblP.y}" fill="#1F2940" font-size="11" font-style="italic" letter-spacing="0.2em">PACIFIC OCEAN</text>
+      ${lanes}
+      ${cities}
+      ${vessels}
+    </svg>`;
+}
+
+function wireMapEvents() {
+  // Tab switching
+  document.querySelectorAll(".map-tab").forEach(t => {
+    t.onclick = () => {
+      currentView = t.dataset.view;
+      document.querySelectorAll(".map-tab").forEach(x => x.classList.toggle("active", x === t));
+      renderMap();
+    };
+  });
+  // City hover tooltips
+  const tip = document.getElementById("tip");
+  document.querySelectorAll(".city-group").forEach(g => {
+    g.onmouseenter = (e) => {
+      const name = g.dataset.name;
+      const city = g.dataset.city;
+      const type = g.dataset.type;
+      const relevant = SHIPMENTS.filter(s => s.origin === name || s.destination === name);
+      tip.innerHTML = `
+        <div class="t-title">${name}</div>
+        <div class="t-row">${city}</div>
+        <div class="t-row" style="margin-top:6px"><strong>${relevant.length}</strong> ${relevant.length === 1 ? "shipment" : "shipments"} this period</div>
+      `;
+      tip.classList.add("visible");
+    };
+    g.onmousemove = (e) => {
+      tip.style.left = (e.clientX + 14) + "px";
+      tip.style.top = (e.clientY + 14) + "px";
+    };
+    g.onmouseleave = () => tip.classList.remove("visible");
+  });
+  // Vessel click
+  document.querySelectorAll(".vessel-group").forEach(v => {
+    v.onclick = () => selectShipment(v.dataset.ship);
+  });
+}
+
+// ============================================================================
+// SHIPMENT LIST & DETAIL
+// ============================================================================
+function renderShipmentList() {
+  const c = document.getElementById("ship-list");
+  if (SHIPMENTS.length === 0) {
+    c.innerHTML = '<div class="sd-empty">Loading from Gmail…</div>';
+    return;
+  }
+  c.innerHTML = SHIPMENTS.map(s => {
+    const statusCls = s.status === "in_transit" ? "status-transit" : s.status === "delivered" ? "status-delivered" : "status-pending";
+    const statusLabel = s.status === "in_transit" ? "In Transit" : s.status === "delivered" ? "Delivered" : "Pending";
+    const cardCls = s.status === "delivered" ? "delivered" : (s.region === "intl" ? "intl" : "");
+    const selectedCls = SELECTED_SHIP === s.id ? "selected" : "";
+    return `
+      <div class="ship-card ${cardCls} ${selectedCls}" data-id="${s.id}">
+        <div class="sc-head">
+          <div class="sc-id">${s.id}</div>
+          <div class="sc-status ${statusCls}">${statusLabel}</div>
+        </div>
+        <div class="sc-route">${s.origin || '—'} <span class="arrow">→</span> ${s.destination || '—'}</div>
+        <div class="sc-meta"><span>${s.date_label}</span><span>${s.detail || ''}</span></div>
+      </div>`;
+  }).join("");
+  document.querySelectorAll(".ship-card").forEach(card => {
+    card.onclick = () => selectShipment(card.dataset.id);
+  });
+  document.getElementById("ship-count").textContent = `${SHIPMENTS.length} tracked`;
+}
+
+function selectShipment(id) {
+  SELECTED_SHIP = id;
+  const s = SHIPMENTS.find(x => x.id === id);
+  if (!s) return;
+  renderShipmentList();
+  renderMap();  // re-render to highlight
+  const d = document.getElementById("ship-detail");
+  d.innerHTML = `
+    <div class="sd-row"><div class="l">Shipment</div><div class="v">${s.id}</div></div>
+    <div class="sd-row"><div class="l">Type</div><div class="v">${s.region === "intl" ? "International container" : "Domestic truckload"}</div></div>
+    <div class="sd-row"><div class="l">Origin</div><div class="v">${s.origin} ${LOCATIONS[s.origin] ? '· ' + LOCATIONS[s.origin].city : ''}</div></div>
+    <div class="sd-row"><div class="l">Destination</div><div class="v">${s.destination} ${LOCATIONS[s.destination] ? '· ' + LOCATIONS[s.destination].city : ''}</div></div>
+    <div class="sd-row"><div class="l">Status</div><div class="v">${s.status.replace("_"," ")}</div></div>
+    <div class="sd-row"><div class="l">Date</div><div class="v">${s.date_label}</div></div>
+    <div class="sd-row"><div class="l">Carrier</div><div class="v">${s.carrier || 'Penn Logistics'}</div></div>
+    <div class="sd-row"><div class="l">Detail</div><div class="v">${s.detail || '—'}</div></div>
+    <div class="sd-actions">
+      ${s.region === 'domestic' ? `<a class="sd-action-btn" href="https://track.pennlogistics.com/" target="_blank" rel="noreferrer">Track via Penn Logistics →</a>` : ''}
+      ${s.gmail_id ? `<a class="sd-action-btn" href="https://mail.google.com/mail/u/0/#all/${s.gmail_id}" target="_blank" rel="noreferrer">Open Ship Confirm in Gmail →</a>` : ''}
+      ${s.gmail_id ? `<a class="sd-action-btn" href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent('Order ' + (s.order_num || '') + ' has:attachment')}" target="_blank" rel="noreferrer">BOL PDF →</a>` : ''}
+    </div>
+    <div style="padding: 14px 0 0; font-size: 11px; color: #6B7280; line-height: 1.5; border-top: 1px solid #1A1A26; margin-top: 14px;">
+      Penn Logistics tracking site opens in a new tab. Enter order number <strong style="color:#00B4FF">${s.order_num || s.id.replace('ORD-', '')}</strong> to see current truck position.
+    </div>`;
+}
+
+// ============================================================================
+// LIVE GMAIL FETCH — populate SHIPMENTS
+// ============================================================================
+const GMAIL_TOOL = "mcp__582f6cf9-fedd-4f8b-ad6e-d8e1431e01cc__search_threads";
+
+async function loadShipments() {
+  if (!window.cowork || !window.cowork.callMcpTool) {
+    SHIPMENTS = sampleShipments();
+    renderShipmentList(); renderMap(); updateKPIs();
+    return;
+  }
+  try {
+    // Pull last 30 days of shipping confirmations + recent Powderpak shipment activity
+    const [shipsResp, posResp] = await Promise.all([
+      window.cowork.callMcpTool(GMAIL_TOOL, { query: `after:2026/05/01 from:ar@chemicalequipmentlabs.com subject:"confirmed for shipping"`, pageSize: 50 }),
+      window.cowork.callMcpTool(GMAIL_TOOL, { query: `after:2026/05/01 from:chempack2@gmail.com (subject:"Inv#" OR subject:"Shipped" OR subject:"PO#")`, pageSize: 50 })
+    ]);
+    const ships = (shipsResp.threads || []).map((t, i) => {
+      const m = t.messages[0];
+      const subj = m.subject || "";
+      const order = (subj.match(/Order\s+(\d+)/) || [])[1] || ("ship-" + i);
+      const d = new Date(m.date);
+      const ageDays = (new Date() - d) / (1000*60*60*24);
+      // status: <3d = in_transit, else delivered
+      const status = ageDays < 4 ? "in_transit" : "delivered";
+      // We don't know destination from the ship-confirm email — match later via PO# context, fallback to "Customer"
+      return {
+        id: "ORD-" + order,
+        order_num: order,
+        gmail_id: t.id,
+        region: "domestic",
+        origin: "Chemical Equipment Labs",
+        destination: guessDestinationFromContext(subj, m.snippet) || "Customer (TBD)",
+        status: status,
+        date_label: (d.getMonth()+1) + "/" + d.getDate() + " · " + Math.round(ageDays) + "d ago",
+        date: m.date,
+        detail: "track.pennlogistics.com · Order #" + order,
+        carrier: "Penn Logistics",
+        progress: status === "in_transit" ? Math.max(0.2, Math.min(0.8, ageDays / 4)) : 1.0
+      };
+    });
+
+    // Augment with destinations from related Powderpak invoice/PO emails
+    const poEvents = (posResp.threads || []);
+    // Build a heuristic match by date proximity (within 2 days) and presence of customer name
+    ships.forEach(s => {
+      if (s.destination !== "Customer (TBD)") return;
+      const sDate = new Date(s.date);
+      const candidates = poEvents.filter(t => {
+        const td = new Date(t.messages[0].date);
+        return Math.abs((td - sDate) / (1000*60*60*24)) < 3;
+      });
+      for (const t of candidates) {
+        const subj = (t.messages[0].subject || "") + " " + (t.messages[0].snippet || "");
+        for (const name of Object.keys(LOCATIONS)) {
+          if (LOCATIONS[name].type !== "customer") continue;
+          const first = name.split(/\s/)[0];
+          if (subj.toLowerCase().includes(first.toLowerCase()) && first.length > 4) {
+            s.destination = name;
+            s.detail = "Linked via PO/Invoice thread";
+            return;
+          }
+        }
+      }
+    });
+
+    SHIPMENTS = ships;
+    // Add representative in-transit container from China if we see a relevant thread
+    const intlSeed = poEvents.find(t => /container|early buy|hot chem|qingdao/i.test((t.messages[0].subject || "") + " " + (t.messages[0].snippet || "")));
+    if (intlSeed) {
+      SHIPMENTS.unshift({
+        id: "CONT-2026E1",
+        gmail_id: intlSeed.id,
+        region: "intl",
+        origin: "Hot Chemicals",
+        destination: "Powderpak HQ",
+        status: "in_transit",
+        date_label: "2026 Early Buy · in negotiation",
+        detail: "Container chemical early buy — Qingdao, China",
+        carrier: "Ocean freight",
+        progress: 0.35
+      });
+    }
+
+    renderShipmentList(); renderMap(); updateKPIs();
+  } catch (err) {
+    document.getElementById("ship-list").innerHTML = '<div class="sd-empty">Could not load Gmail: ' + (err.message || err) + '</div>';
+    SHIPMENTS = [];
+    updateKPIs();
+  }
+}
+
+function guessDestinationFromContext(subj, snip) {
+  const text = (subj + " " + (snip || "")).toLowerCase();
+  for (const name of Object.keys(LOCATIONS)) {
+    if (LOCATIONS[name].type !== "customer") continue;
+    const first = name.split(/\s/)[0];
+    if (first.length > 4 && text.includes(first.toLowerCase())) return name;
+  }
+  return null;
+}
+
+function updateKPIs() {
+  const transit = SHIPMENTS.filter(s => s.region === "domestic" && s.status === "in_transit").length;
+  const inbound = SHIPMENTS.filter(s => s.region === "intl" && s.status === "in_transit").length;
+  const delivered = SHIPMENTS.filter(s => s.region === "d

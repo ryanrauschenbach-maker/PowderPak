@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POWDERPAK — Order Checklist</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #06060A; color: #E5E7EB; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+body { padding: 18px; min-height: 100vh; background:
+  radial-gradient(ellipse at top left, rgba(0,128,255,0.06), transparent 50%),
+  radial-gradient(ellipse at bottom right, rgba(0,128,255,0.04), transparent 50%),
+  #06060A;
+}
+
+/* HEADER + NAV */
+.hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 14px; border-bottom: 1px solid #1A1A26; margin-bottom: 14px; gap: 20px; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 0.15em; color: #FFF; }
+.brand .logo .accent { color: #00B4FF; }
+.brand .tag { font-size: 10px; color: #6B7280; letter-spacing: 0.3em; text-transform: uppercase; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-btn { font-size: 11px; padding: 7px 12px; background: #0E0E18; border: 1px solid #1A1A26; color: #9CA3AF; border-radius: 6px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; text-decoration: none; transition: all 0.15s; }
+.nav-btn:hover { color: #FFF; border-color: #00B4FF; }
+.nav-btn.active { color: #00B4FF; border-color: #00B4FF; background: rgba(0,180,255,0.08); }
+.status { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; }
+.live-dot { width: 7px; height: 7px; background: #10B981; border-radius: 50%; box-shadow: 0 0 8px #10B981; animation: pulseDot 2s infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* ORDER SELECTOR */
+.selector { display: flex; gap: 12px; padding: 14px 18px; background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; margin-bottom: 14px; align-items: center; }
+.selector label { font-size: 10px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 600; }
+.selector select { background: #06060A; border: 1px solid #1F1F2E; color: #FFF; padding: 8px 14px; border-radius: 4px; font-size: 14px; font-family: inherit; font-weight: 600; min-width: 460px; }
+.selector select:focus { outline: none; border-color: #00B4FF; }
+.selector .spacer { flex: 1; }
+.selector .product-line { font-size: 11px; padding: 6px 12px; background: #0A0A12; border-radius: 4px; color: #A78BFA; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; border: 1px solid rgba(167,139,250,0.3); }
+
+/* ORDER HEADER */
+.order-head { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.oh-cell { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 12px 16px; }
+.oh-cell .l { font-size: 9px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 4px; }
+.oh-cell .v { font-size: 18px; color: #FFF; font-weight: 700; line-height: 1.2; }
+.oh-cell.amt .v { color: #00B4FF; font-size: 22px; }
+.oh-cell.status .v { font-size: 13px; }
+
+/* PROGRESS */
+.progress-wrap { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 18px 22px; margin-bottom: 14px; }
+.progress-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.progress-head h2 { font-size: 14px; font-weight: 700; color: #FFF; letter-spacing: 0.05em; }
+.progress-head .pct { font-size: 28px; font-weight: 700; color: #00B4FF; font-variant-numeric: tabular-nums; }
+.progress-bar { height: 8px; background: #0A0A12; border-radius: 4px; overflow: hidden; position: relative; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #00B4FF, #A78BFA); transition: width 0.4s ease; box-shadow: 0 0 12px rgba(0,180,255,0.4); }
+.progress-meta { display: flex; gap: 18px; margin-top: 12px; font-size: 11px; color: #9CA3AF; }
+.progress-meta .met { display: flex; align-items: center; gap: 5px; }
+.progress-meta .met .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* CHECKLIST */
+.checklist { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; overflow: hidden; }
+.cl-header { padding: 14px 22px; border-bottom: 1px solid #1A1A26; display: flex; justify-content: space-between; align-items: center; }
+.cl-header h3 { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 700; }
+.cl-header .meta { font-size: 11px; color: #9CA3AF; }
+.cl-list { padding: 8px 0; }
+
+.step { display: grid; grid-template-columns: 60px 36px 1fr 110px 120px; gap: 14px; padding: 12px 22px; border-bottom: 1px solid #13131C; align-items: center; transition: background 0.15s; cursor: pointer; }
+.step:hover { background: #0A0A12; }
+.step:last-child { border-bottom: none; }
+.step.done { opacity: 0.65; }
+.step.current { background: rgba(0,180,255,0.04); border-left: 3px solid #00B4FF; padding-left: 19px; }
+.step .num { font-size: 12px; color: #6B7280; font-weight: 700; font-family: monospace; }
+.step .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #1F1F2E; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: transparent; transition: all 0.2s; }
+.step.done .check { background: #10B981; border-color: #10B981; color: #06060A; }
+.step.auto-done .check { background: #00B4FF; border-color: #00B4FF; color: #06060A; }
+.step.current .check { border-color: #00B4FF; background: rgba(0,180,255,0.1); color: #00B4FF; font-weight: 800; animation: pulseCurrent 2s infinite; }
+@keyframes pulseCurrent { 0%, 100% { box-shadow: 0 0 0 0 rgba(0,180,255,0.4); } 50% { box-shadow: 0 0 0 8px rgba(0,180,255,0); } }
+.step .body .title { font-size: 13px; color: #FFF; font-weight: 600; margin-bottom: 2px; }
+.step .body .desc { font-size: 11px; color: #9CA3AF; line-height: 1.4; }
+.step .body .evidence { font-size: 10px; color: #00B4FF; margin-top: 4px; font-style: italic; }
+.step .who { font-size: 11px; color: #9CA3AF; }
+.step .who .who-pill { display: inline-block; padding: 2px 6px; background: #0A0A12; border-radius: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; }
+.step .who .who-pill.carl { color: #F59E0B; background: rgba(245,158,11,0.1); }
+.step .who .who-pill.cust { color: #00B4FF; background: rgba(0,180,255,0.1); }
+.step .who .who-pill.cel  { color: #A78BFA; background: rgba(167,139,250,0.1); }
+.step .who .who-pill.carrier { color: #10B981; background: rgba(16,185,129,0.1); }
+.step .who .who-pill.pp { color: #FFF; background: rgba(255,255,255,0.05); }
+.step .action a { font-size: 11px; color: #00B4FF; text-decoration: none; padding: 4px 8px; border: 1px solid #1F1F2E; border-radius: 3px; }
+.step .action a:hover { border-color: #00B4FF; }
+.step .action .pending { font-size: 10px; color: #6B7280; font-style: italic; letter-spacing: 0.05em; }
+.step .action .done-label { font-size: 10px; color: #10B981; letter-spacing: 0.1em; font-weight: 700; }
+.step .action .auto-label { font-size: 10px; color: #00B4FF; letter-spacing: 0.1em; font-weight: 700; }
+
+/* NOTES PANEL */
+.notes-panel { background: linear-gradient(180deg, #0E0E18, #08080F); border: 1px solid #1A1A26; border-radius: 8px; padding: 16px 22px; margin-top: 14px; }
+.notes-panel h3 { font-size: 11px; color: #6B7280; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 700; margin-bottom: 10px; }
+.notes-panel textarea { width: 100%; min-height: 70px; background: #0A0A12; border: 1px solid #1F1F2E; color: #E5E7EB; padding: 10px 12px; border-radius: 4px; font-size: 12px; font-family: inherit; resize: vertical; }
+.notes-panel textarea:focus { outline: none; border-color: #00B4FF; }
+.notes-panel .save-hint { font-size: 10px; color: #6B7280; margin-top: 6px; font-style: italic; }
+
+.empty { color: #6B7280; font-size: 13px; padding: 40px; text-align: center; font-style: italic; }
+</style>
+<script>
+// Cowork compatibility shim — exposes window.cowork.callMcpTool and openArtifact
+// callMcpTool routes Gmail calls to /api/gmail; other tools throw.
+window.cowork = window.cowork || {};
+window.cowork.callMcpTool = async function(toolName, args) {
+  if (toolName && toolName.indexOf("search_threads") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: args.query || "", pageSize: args.pageSize || 25 })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  if (toolName && toolName.indexOf("get_thread") !== -1) {
+    const resp = await fetch("/api/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_thread", threadId: args.threadId })
+    });
+    if (!resp.ok) throw new Error("Gmail proxy " + resp.status);
+    return await resp.json();
+  }
+  throw new Error("Tool not available in hosted mode: " + toolName);
+};
+window.cowork.openArtifact = function(id, params) {
+  var routes = {"powderpak-command-center": "/command-center", "powderpak-order-intelligence": "/orders", "powderpak-order-checklist": "/checklist", "powderpak-shipment-map": "/shipments", "powderpak-customer-detail": "/customers", "powderpak-supplier-detail": "/suppliers", "powderpak-cash-flow": "/cashflow", "powderpak-ieepa-tracker": "/ieepa"};
+  var route = routes[id] || "/";
+  if (params && Object.keys(params).length) {
+    var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    route += "?" + qs;
+  }
+  window.location.href = route;
+};
+</script>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="brand">
+    <div class="logo">POWDERPAK <span class="accent">/</span> ORDER CHECKLIST</div>
+    <div class="tag">Process Tracker</div>
+  </div>
+  <div class="nav">
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-command-center');return false;">⟵ Command Center</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-order-intelligence');return false;">Order Intelligence</a>
+    <span class="nav-btn active">Order Checklist</span>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-shipment-map');return false;">Shipment Map</a>
+    <a class="nav-btn" href="#" onclick="event.preventDefault();window.cowork&&window.cowork.openArtifact&&window.cowork.openArtifact('powderpak-customer-detail');return false;">Customer Detail</a>
+  </div>
+  <div class="status"><span class="live-dot"></span>LIVE</div>
+</div>
+
+<!-- ORDER SELECTOR -->
+<div class="selector">
+  <label for="order-select">Order</label>
+  <select id="order-select"></select>
+  <span class="spacer"></span>
+  <span class="product-line" id="product-line">— Product Line —</span>
+</div>
+
+<!-- ORDER HEADER -->
+<div class="order-head" id="order-head"></div>
+
+<!-- PROGRESS -->
+<div class="progress-wrap">
+  <div class="progress-head">
+    <h2 id="progress-stage">— current stage —</h2>
+    <div class="pct" id="progress-pct">0%</div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="progress-meta">
+    <div class="met"><span class="dot" style="background:#10B981"></span>Done</div>
+    <div class="met"><span class="dot" style="background:#00B4FF"></span>Auto-detected from Gmail</div>
+    <div class="met"><span class="dot" style="background:rgba(0,180,255,0.4);border:1px solid #00B4FF"></span>Current stage</div>
+    <div class="met"><span class="dot" style="background:#1F1F2E"></span>Open</div>
+  </div>
+</div>
+
+<!-- CHECKLIST -->
+<div class="checklist">
+  <div class="cl-header">
+    <h3>Process Steps — Salt / CEL Resell Playbook</h3>
+    <span class="meta" id="cl-meta">Click any step to toggle done · Gmail auto-detection runs on load</span>
+  </div>
+  <div class="cl-list" id="cl-list"></div>
+</div>
+
+<!-- NOTES -->
+<div class="notes-panel">
+  <h3>Order Notes</h3>
+  <textarea id="notes" placeholder="Add any context, blockers, or follow-ups for this specific order…"></textarea>
+  <div class="save-hint">Notes save to this browser only — for now. Once we move to the hosted version, these will sync across devices.</div>
+</div>
+
+<script>
+// ============================================================================
+// EMBEDDED ORDER SEED (same data as Order Intelligence)
+// ============================================================================
+const SEED = {
+  "snapshot_date": "2026-05-18",
+  "lookback_date": "2026-03-19",
+  "orders": [
+    {
+      "customer": "Maltese Pools",
+      "inv_num": "2986",
+      "inv_date": "2026-07-28",
+      "amount": 5659.45,
+      "open_balance": 5659.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "inv_num": "2949",
+      "inv_date": "2026-07-27",
+      "amount": 5366.25,
+      "open_balance": 5366.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3021",
+      "inv_date": "2026-07-07",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2980",
+      "inv_date": "2026-06-24",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2956",
+      "inv_date": "2026-06-21",
+      "amount": 5166.25,
+      "open_balance": 5166.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3020",
+      "inv_date": "2026-06-16",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2996",
+      "inv_date": "2026-06-15",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "inv_num": "2982",
+      "inv_date": "2026-06-15",
+      "amount": 5918.3,
+      "open_balance": 0,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "inv_num": "2974",
+      "inv_date": "2026-06-14",
+      "amount": 5566.25,
+      "open_balance": 5566.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3052",
+      "inv_date": "2026-06-09",
+      "amount": 5162.3,
+      "open_balance": 5162.3,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Nancy Knickerbocker",
+      "inv_num": "2948",
+      "inv_date": "2026-06-08",
+      "amount": 5366.25,
+      "open_balance": 5366.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2955",
+      "inv_date": "2026-06-07",
+      "amount": 5166.25,
+      "open_balance": 5166.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2979",
+      "inv_date": "2026-06-03",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3019",
+      "inv_date": "2026-06-02",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Alpine Pools,Inc.",
+      "inv_num": "2961",
+      "inv_date": "2026-06-01",
+      "amount": 5316.25,
+      "open_balance": 5316.25,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2995",
+      "inv_date": "2026-06-01",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2978",
+      "inv_date": "2026-05-27",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3048",
+      "inv_date": "2026-05-26",
+      "amount": 5062.3,
+      "open_balance": 5062.3,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Westrock Pools",
+      "inv_num": "3027",
+      "inv_date": "2026-05-26",
+      "amount": 5908.45,
+      "open_balance": 5908.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2977",
+      "inv_date": "2026-05-20",
+      "amount": 6008.45,
+      "open_balance": 6008.45,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3049",
+      "inv_date": "2026-05-20",
+      "amount": 10136.5,
+      "open_balance": 10136.5,
+      "status": "SCHEDULED",
+      "is_scheduled": true,
+      "line_count": 10,
+      "product_summary": "IC5, LC5, PA1"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2994",
+      "inv_date": "2026-05-18",
+      "amount": 5765.9,
+      "open_balance": 5765.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Joe Domiano DBA Pool Fection",
+      "inv_num": "3051",
+      "inv_date": "2026-05-18",
+      "amount": 5815.9,
+      "open_balance": 5815.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3024",
+      "inv_date": "2026-05-18",
+      "amount": 5062.3,
+      "open_balance": 5062.3,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Maltese Pools",
+      "inv_num": "2985",
+      "inv_date": "2026-05-14",
+      "amount": 5416.9,
+      "open_balance": 5416.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "2976",
+      "inv_date": "2026-05-13",
+      "amount": 6008.45,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3018",
+      "inv_date": "2026-05-12",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Jamestown Zagers Pool & Spa",
+      "inv_num": "2973",
+      "inv_date": "2026-05-12",
+      "amount": 5866.25,
+      "open_balance": 5866.25,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3046",
+      "inv_date": "2026-05-12",
+      "amount": 6422.4,
+      "open_balance": 6422.4,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 10,
+      "product_summary": "IC5, LC5, PA1"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3047",
+      "inv_date": "2026-05-12",
+      "amount": 6002.5,
+      "open_balance": 6002.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Big Blue Pools & Spas LLC.",
+      "inv_num": "2993",
+      "inv_date": "2026-05-11",
+      "amount": 5765.9,
+      "open_balance": 5765.9,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Glaser Ent. DBA East Coast Leisure",
+      "inv_num": "2954",
+      "inv_date": "2026-05-10",
+      "amount": 5166.25,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Northern Supply,Inc.",
+      "inv_num": "3023",
+      "inv_date": "2026-05-06",
+      "amount": 5062.3,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Montalbano's Pool & Spa",
+      "inv_num": "2981",
+      "inv_date": "2026-05-04",
+      "amount": 5672.6,
+      "open_balance": 0,
+      "status": "PAID",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Chemex Pools, Inc",
+      "inv_num": "3044",
+      "inv_date": "2026-05-01",
+      "amount": 5779.65,
+      "open_balance": 5779.65,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, SKPS"
+    },
+    {
+      "customer": "Eastgate Pools & Spas",
+      "inv_num": "3043",
+      "inv_date": "2026-05-01",
+      "amount": 3598.56,
+      "open_balance": 3598.56,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, SKPS"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3045",
+      "inv_date": "2026-05-01",
+      "amount": 6964.65,
+      "open_balance": 6964.65,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Note, Sand 50 LB"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3040",
+      "inv_date": "2026-04-22",
+      "amount": 36.75,
+      "open_balance": 36.75,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 2,
+      "product_summary": "Sand 50 LB, FS"
+    },
+    {
+      "customer": "Island Swimming Sales, Inc",
+      "inv_num": "3017",
+      "inv_date": "2026-04-21",
+      "amount": 8410.5,
+      "open_balance": 8410.5,
+      "status": "AWAITING PAYMENT",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, Sand 50 LB, Freight"
+    },
+    {
+      "customer": "Kinney Pools",
+      "inv_num": "3001",
+      "inv_date": "2026-04-01",
+      "amount": 5558.45,
+      "open_balance": 406.98,
+      "status": "PAST DUE",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "Note, SKPS, Freight"
+    },
+    {
+      "customer": "Pool Construction Consultants",
+      "inv_num": "1839",
+      "inv_date": "2021-04-08",
+      "amount": 4646.79,
+      "open_balance": 210.36,
+      "status": "PAST DUE",
+      "is_scheduled": false,
+      "line_count": 3,
+      "product_summary": "6% Sales Tax, Note, SKPS"
+    }
+  ]
+};
+
+// ============================================================================
+// PROCESS PLAYBOOKS — derived from Powderpak_Process_Flows_v5.html
+// ============================================================================
+// Most current orders are SALT (Flow 2 — CEL resell). We define the salt playbook
+// as the primary, with hooks for other product lines.
+
+const PLAYBOOKS = {
+  salt_resell: {
+    label: "Salt / CEL Resell",
+    description: "Pool salt or bagged winter salt via Chemical Equipment Labs (Bob Frey, Roni Severino). Penn Logistics carrier. Most common Powderpak workflow.",
+    steps: [
+      { num: "01", title: "Customer inquiry received", desc: "Email or call from customer requesting salt order", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Freight quote from CEL", desc: "Carl emails Bob Frey at CEL for current per-load freight cost to destination", who: "Carl → CEL", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(bfrey OR Bob Frey OR freight OR quote)", 30) },
+      { num: "03", title: "Delivered price to customer", desc: "Carl builds and emails delivered price (bag cost + freight + markup)", who: "Carl → Customer", who_cls: "carl",
+        detect: o => detectSentToCustomer(o, "(quote OR price OR delivered)", 30) },
+      { num: "04", title: "Customer payment received", desc: "Prepaid customers wire/mail check; some on net-30 terms", who: "Customer → Powderpak", who_cls: "cust",
+        detect: o => detectPayment(o) },
+      { num: "05", title: "Resale certificate verified", desc: "Confirm customer's current state resale cert is on file", who: "Carl", who_cls: "carl",
+        detect: o => ({ done: false, why: null }) },
+      { num: "06", title: "PO emailed to CEL Orders", desc: "Carl emails orders@chemicalequipmentlabs.com with PO# + destination + contact + special instructions", who: "Carl → CEL", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(orders@chemicalequipmentlabs OR \"PO#\")", 30) },
+      { num: "07", title: "CEL confirms delivery day", desc: "Roni Severino replies with scheduled pickup/delivery date", who: "CEL → Carl", who_cls: "cel",
+        detect: o => detectFromCEL(o, "(confirm OR schedule OR pickup OR delivery)") },
+      { num: "08", title: "Customer notified of delivery window", desc: "Carl emails customer with confirmed date and any special arrival instructions", who: "Carl → Customer", who_cls: "carl",
+        detect: o => detectSentToCustomer(o, "(delivery OR shipped OR scheduled OR confirm)", 30) },
+      { num: "09", title: "Penn Logistics dispatched", desc: "CEL ships via Penn Logistics (or in-house); 'Order ##### confirmed for shipping' email arrives", who: "Carrier", who_cls: "carrier",
+        detect: o => detectShipConfirm(o) },
+      { num: "10", title: "Trucker calls customer for appt", desc: "Driver calls 24h before delivery for site appointment", who: "Carrier → Customer", who_cls: "carrier",
+        detect: o => ({ done: false, why: null }) },
+      { num: "11", title: "Customer receives delivery", desc: "Truck arrives, customer signs BOL; empties returned for credit", who: "Customer", who_cls: "cust",
+        detect: o => ({ done: false, why: null }) },
+      { num: "12", title: "CEL invoices Powderpak", desc: "ar@chemicalequipmentlabs.com sends 'Invoices Overnight' email", who: "CEL → Powderpak", who_cls: "cel",
+        detect: o => detectCELInvoice(o) },
+      { num: "13", title: "Powderpak invoices customer", desc: "Carl issues invoice with Inv# referencing the delivery", who: "Powderpak → Customer", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice exists in QB (Inv #" + o.inv_num + ")" }) },
+      { num: "14", title: "Customer payment cleared", desc: "Payment received and applied; A/R cleared", who: "Customer → Powderpak", who_cls: "cust",
+        detect: o => ({ done: o.open_balance < 0.01 && !o.is_scheduled, why: o.open_balance < 0.01 ? "Open balance is $0" : null }) }
+    ]
+  },
+
+  // ============ FLOW 1: Imported Chemicals (Qingdao) ============
+  imported_chem: {
+    label: "Imported Chemicals / Qingdao",
+    description: "Direct import from Qingdao Hot Chemicals (China). Candice + Hu Yishun. ~35 day ocean transit via Maple Lane Logistics + Unipac customs bond. 50/50 customer payment, 20/80 supplier payment.",
+    steps: [
+      { num: "01", title: "Customer inquiry / reorder", desc: "AccuCare or other importer requests Qingdao container", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Quote built with landed cost + tariffs", desc: "Carl checks current Qingdao FOB + sea freight + IEEPA tariffs (~30%), adds tier discount", who: "Carl", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Qingdao OR Candice OR Hu OR tariff OR landed)", 60) },
+      { num: "03", title: "Customer PO received", desc: "Customer signs/scans PO and emails back", who: "Customer", who_cls: "cust",
+        detect: o => detectGmailSubject(o, "(\"Purchase Order\" OR \"PO#\")", 60) },
+      { num: "04", title: "PO forwarded to Qingdao", desc: "Carl emails Candice + Hu requesting Proforma Invoice", who: "Carl → Qingdao", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Candice OR huyishun OR hotchem)", 60) },
+      { num: "05", title: "Proforma Invoice received", desc: "Candice emails PI with packing list, FOB, sea freight, duties (24-48h)", who: "Qingdao → Carl", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(Proforma OR \"PI\" OR Cargo Insurance)", 60) },
+      { num: "06", title: "Customer wires 50% deposit", desc: "Powderpak receives deposit before placing order", who: "Customer → PP", who_cls: "cust",
+        detect: o => detectPayment(o) },
+      { num: "07", title: "Powderpak wires 20% to Qingdao", desc: "Carl initiates wire to Qingdao bank", who: "PP → Qingdao", who_cls: "pp",
+        detect: o => ({ done: false, why: null }) },
+      { num: "08", title: "Container scheduled & ETD confirmed", desc: "Qingdao confirms ship date and ETD", who: "Qingdao", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(ETD OR ship OR schedule OR container)", 60) },
+      { num: "09", title: "Customer wires remaining 50%", desc: "Carl requests balance before container leaves port", who: "Customer → PP", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "10", title: "Powderpak wires remaining 80% to Qingdao", desc: "Final supplier payment before ship departs", who: "PP → Qingdao", who_cls: "pp", detect: o => ({ done: false }) },
+      { num: "11", title: "TELEX RELEASE BL received", desc: "Candice emails BL 1-3 days after ship leaves", who: "Qingdao", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(BL OR bill of lading OR telex release)", 60) },
+      { num: "12", title: "Forwarded to Maple Lane Logistics", desc: "Carl sends BLs + delivery info to Ben Wu at Maple Lane", who: "Carl → Maple Lane", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Maple Lane OR Ben Wu)", 60) },
+      { num: "13", title: "Ocean transit (~35 days)", desc: "Monitor and notify customer of delays (typhoons, port congestion)", who: "—", who_cls: "carrier", detect: o => ({ done: false }) },
+      { num: "14", title: "TSCA Certificates filed", desc: "Carl fills TSCA per BL with MBL# + HBL# + products; signs as importer", who: "Carl", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(TSCA)", 60) },
+      { num: "15", title: "Customs cleared (Unipac bond)", desc: "Maple Lane customs broker files entry; Daisy confirms cleared", who: "Maple Lane", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(custom OR Daisy OR cleared OR Unipac)", 60) },
+      { num: "16", title: "Container drayage scheduled", desc: "MaxDray (Sophia, Marcus) schedules delivery to customer site", who: "MaxDray", who_cls: "carrier",
+        detect: o => detectGmailSubject(o, "(MaxDray OR Sophia OR Marcus OR pre-alert OR drayage)", 60) },
+      { num: "17", title: "Customer receives container", desc: "Delivery confirmed; POD email from Ben Wu", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "18", title: "Final invoice & balance", desc: "Powderpak invoices balance owed; transaction closes", who: "PP", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice in QB" }) }
+    ]
+  },
+
+  // ============ FLOW 3: Liquid Chlorine (Buckmans) ============
+  liquid_chlorine: {
+    label: "Liquid Chlorine / Buckmans",
+    description: "5-gal carboys via Buckmans Inc. (Bill Martin, Kate Neishloss). Schneider carrier. Empties returned next delivery for credit.",
+    steps: [
+      { num: "01", title: "Customer chlorine PO", desc: "Customer (typically Kinney) places PO with Carl for 5-gal carboys", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Order placed with Buckmans", desc: "Carl emails custsrvc@buckmansinc.com (Bill Martin / Kate Neishloss)", who: "Carl → Buckmans", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Buckmans OR Bill Martin OR Kate OR custsrvc)", 60) },
+      { num: "03", title: "Buckmans schedules Schneider", desc: "Buckmans coordinates delivery date directly with Kinney; Schneider carrier", who: "Buckmans", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(Schneider OR schedule OR delivery)", 60) },
+      { num: "04", title: "Carrier delivers + empties returned", desc: "Schneider delivers; empty carboys returned for credit", who: "Schneider", who_cls: "carrier", detect: o => ({ done: false }) },
+      { num: "05", title: "Buckmans invoices Powderpak", desc: "Plain Paper invoice from Rhonda at Buckmans", who: "Buckmans", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(Buckmans Invoice OR Rhonda)", 60) },
+      { num: "06", title: "Powderpak invoices customer at markup", desc: "Final customer invoice with markup applied", who: "PP", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice in QB" }) },
+      { num: "07", title: "Customer payment cleared", desc: "Customer payment received and applied", who: "Customer → PP", who_cls: "cust",
+        detect: o => ({ done: o.open_balance < 0.01 && !o.is_scheduled, why: o.open_balance < 0.01 ? "A/R settled" : null }) }
+    ]
+  },
+
+  // ============ FLOW 4: US Silica Sand ============
+  sand: {
+    label: "US Silica Sand",
+    description: "Direct US Silica customer; DCA (Sallie Peyton) processes orders. Trucking split: Venezia (NY), Foundry, Quality Carriers by destination.",
+    steps: [
+      { num: "01", title: "Customer sand order", desc: "Customer requests sand with destination + quantity", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Order emailed to DCA (Sallie)", desc: "Carl emails Sallie Peyton at DCA with destination + qty + pickup date", who: "Carl → DCA", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(DCA OR Sallie OR Devin Cahn)", 60) },
+      { num: "03", title: "Sallie enters order in US Silica system", desc: "DCA enters on Powderpak's behalf", who: "DCA", who_cls: "cel", detect: o => ({ done: false }) },
+      { num: "04", title: "US Silica order confirmation + Pickup Number", desc: "ispcustomercare@ussilica.com sends Order Confirmation", who: "US Silica", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(ispcustomercare OR ussilica OR pickup)", 60) },
+      { num: "05", title: "Trucker dispatched (Venezia / Foundry / Quality)", desc: "Carrier chosen by destination", who: "Carrier", who_cls: "carrier",
+        detect: o => detectGmailSubject(o, "(Venezia OR Foundry OR Quality Carriers)", 60) },
+      { num: "06", title: "Customer receives sand", desc: "Delivery completed", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "07", title: "BOL emailed from US Silica", desc: "BOLprint@ussilica.com sends BOL", who: "US Silica", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(BOL OR BOLprint)", 60) },
+      { num: "08", title: "Powderpak invoices customer", desc: "Customer invoice issued", who: "PP", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice in QB" }) },
+      { num: "09", title: "US Silica invoices Powderpak", desc: "ARStatements@ussilica.com (currently going to spam — Sallie forwards manually)", who: "US Silica", who_cls: "cel",
+        detect: o => detectGmailSubject(o, "(ARStatements OR \"US Silica\")", 60) },
+      { num: "10", title: "Customer payment cleared", desc: "A/R cleared", who: "Customer → PP", who_cls: "cust",
+        detect: o => ({ done: o.open_balance < 0.01 && !o.is_scheduled, why: o.open_balance < 0.01 ? "A/R settled" : null }) }
+    ]
+  },
+
+  // ============ FLOW 5: Liquid Shock 12.5% (Surpass) ============
+  liquid_shock: {
+    label: "Liquid Shock 12.5% / Surpass",
+    description: "Annual product line. Steve Byrne at Surpass. Private label (JP Austin for Westrock, Pool Tech for Chemex/Big Blue/Orange County). $15.75/case, 1008 cases/TL.",
+    steps: [
+      { num: "01", title: "Customer wants liquid shock (early-buy)", desc: "Typically in early-buy season", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Pricing + label from Surpass", desc: "Carl emails sbyrne@surpasschemical.com for pricing", who: "Carl → Surpass", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Surpass OR Steve Byrne OR sbyrne)", 60) },
+      { num: "03", title: "Private label selected", desc: "JP Austin / Pool Tech / generic", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "04", title: "SDS + label artwork sent to customer", desc: "Carl emails customer label artwork (front + back) and current SDS", who: "Carl → Customer", who_cls: "carl",
+        detect: o => detectSentToCustomer(o, "(SDS OR label OR artwork)", 60) },
+      { num: "05", title: "Quote sent (~$15.75/case)", desc: "Built quote at ~$15.75/case delivered, 1008 cases/TL", who: "Carl", who_cls: "carl",
+        detect: o => detectSentToCustomer(o, "(quote OR price OR case OR shock)", 60) },
+      { num: "06", title: "Customer PO received", desc: "PO comes in by email", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "07", title: "Order placed with Surpass", desc: "Carl coordinates label spec + delivery with Surpass", who: "Carl → Surpass", who_cls: "carl", detect: o => ({ done: false }) },
+      { num: "08", title: "Surpass ships per private-label spec", desc: "Delivery to customer", who: "Surpass", who_cls: "cel", detect: o => ({ done: false }) },
+      { num: "09", title: "Surpass invoices Powderpak", desc: "Supplier invoice received", who: "Surpass", who_cls: "cel", detect: o => ({ done: false }) },
+      { num: "10", title: "Powderpak invoices customer", desc: "Customer invoice issued", who: "PP", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice in QB" }) }
+    ]
+  },
+
+  // ============ FLOW 6: Pool Equipment (Asia Connection) ============
+  pool_equipment: {
+    label: "Pool Equipment / Asia Connection",
+    description: "Cover pumps, salt-gen cells, flow sensors. Related party (same owner as Island Rec). Pickup at Deer Park, NY or direct ship. Favorable pricing.",
+    steps: [
+      { num: "01", title: "Customer equipment need", desc: "Cover pump, replacement cell, etc.", who: "Customer", who_cls: "cust", detect: o => ({ done: true, why: "Order exists in QB" }) },
+      { num: "02", title: "Carl quotes from Asia Connection catalog", desc: "Current catalog pricing applied", who: "Carl", who_cls: "carl",
+        detect: o => detectGmailSubject(o, "(Asia Connection)", 60) },
+      { num: "03", title: "Customer PO received", desc: "PO emailed back to Carl", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "04", title: "Order placed with Asia Connection", desc: "Either pickup at Deer Park, NY OR direct ship", who: "Carl → AC", who_cls: "carl", detect: o => ({ done: false }) },
+      { num: "05", title: "Carl picks up at Deer Park (or direct ship)", desc: "Goods received by Powderpak or customer", who: "Carl / AC", who_cls: "carrier", detect: o => ({ done: false }) },
+      { num: "06", title: "Customer receives", desc: "Final delivery", who: "Customer", who_cls: "cust", detect: o => ({ done: false }) },
+      { num: "07", title: "Powderpak invoices customer", desc: "Customer invoice issued", who: "PP", who_cls: "pp",
+        detect: o => ({ done: !o.is_scheduled, why: "Invoice in QB" }) },
+      { num: "08", title: "Customer payment cleared", desc: "A/R cleared", who: "Customer → PP", who_cls: "cust",
+        detect: o => ({ done: o.open_balance < 0.01 && !o.is_scheduled, why: o.open_balance < 0.01 ? "A/R settled" : null }) }
+    ]
+  }
+};
+
+// ============================================================================
+// PRODUCT LINE DETECTION — pick the right playbook per order
+// ============================================================================
+function detectProductLine(o) {
+  const prods = (o.product_summary || "").toLowerCase();
+  const cust = (o.customer || "").toLowerCase();
+
+  // Sand keywords
+  if (/sand|silica|us silica/.test(prods)) return "sand";
+  // Liquid chlorine indicators
+  if (/chlor|carboy|5-gal|liquid|hth|cal hypo/.test(prods)) {
+    if (/kinney/.test(cust)) return "liquid_chlorine";
+  }
+  // Liquid shock
+  if (/shock|jp austin|pool tech|surpass/.test(prods)) return "liquid_shock";
+  // Pool equipment
+  if (/pump|cover|cell|sensor|filter|equipment|asia/.test(prods)) return "pool_equi
